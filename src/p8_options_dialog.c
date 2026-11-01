@@ -3,6 +3,7 @@
  */
 
 #include "p8_options_dialog.h"
+#include "p8_audio.h"
 #include "p8_dialog.h"
 #include "p8_emu.h"
 #include "p8_input.h"
@@ -68,11 +69,13 @@ static bool handle_volume_buttons(p8_dialog_t *dialog, void *user_data, int butt
 
     if ((buttonp_mask & BUTTON_MASK_LEFT)) {
         (*volume) = MAX((*volume) - 32, 0);
+        audio_set_volume(*volume);
         return true;
     }
 
-    if (buttonp_mask & BUTTON_MASK_RIGHT) {
+    if ((buttonp_mask & BUTTON_MASK_RIGHT)) {
         (*volume) = MIN((*volume) + 32, 255);
+        audio_set_volume(*volume);
         return true;
     }
 
@@ -83,6 +86,7 @@ static bool handle_volume_buttons(p8_dialog_t *dialog, void *user_data, int butt
 /* Show the options dialog with volume control and autosave checkbox */
 void p8_show_options_dialog(void)
 {
+    uint8_t original_volume = g_options.volume;
     uint8_t volume = g_options.volume;
     bool autosave_enabled = g_options.autosave_enabled;
     p8_dialog_control_t controls[] = {
@@ -105,5 +109,8 @@ void p8_show_options_dialog(void)
         g_options.autosave_enabled = autosave_enabled;
         p8_options_apply();
         p8_options_save();
+    } else {
+        // Revert to original values if dialog was cancelled or rejected
+        audio_set_volume(original_volume);
     }
 }
