@@ -44,7 +44,7 @@ const char *femto8_version = VERSION;
 int main(int argc, char *argv[])
 {
 #ifdef NEXTP8
-    _set_postcode(POST_CODE_ENTER_MAIN);
+    _set_postcode(POSTCODE_MAIN);
 #endif
 
     setvbuf(stdout, NULL, _IONBF, 0); // Disable buffering for stdout

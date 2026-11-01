@@ -42,7 +42,6 @@
 #include "gdi.h"
 #elif defined(NEXTP8)
 #include "nextp8.h"
-#include "postcodes.h"
 #include "p8_main.h"
 #endif
 
