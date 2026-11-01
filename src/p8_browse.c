@@ -49,6 +49,9 @@ extern int wrap_text(const char *text, int max_lines, int max_chars_per_line, ch
 #define PREVIEW_SHOW_DELAY_MS 500
 #define PREVIEW_CHARS_PER_LINE (PREVIEW_DIALOG_CONTENT_WIDTH / GLYPH_WIDTH)
 
+#define CALLOUT_WIDTH 80
+#define CALLOUT_HEIGHT 22
+
 #define INITIAL_FILENAME_MEM_SIZE 8192
 #define INITIAL_CAPACITY 100
 
@@ -60,6 +63,8 @@ static bool preview_showing = false;
 static p8_clock_t preview_last_button_time;
 static char preview_title_lines[2][128];
 static char preview_author_lines[2][128];
+
+static bool callout_showing = false;
 static char *filename_mem = NULL;
 static char *filename_mem_ptr = NULL;
 static char *filename_mem_end = NULL;
@@ -389,7 +394,7 @@ static int show_menu(void)
 static p8_dialog_control_t browse_controls[] = {
     DIALOG_LABEL_INVERTED(NULL),
     DIALOG_LISTBOX_CUSTOM_FULLSCREEN(NULL, 0, &selected_index, render_file_item, NULL),
-    DIALOG_LABEL_INVERTED("\216:select file \227:bbs download"),
+    DIALOG_LABEL_INVERTED("\216:select file   \227:more options"),
 };
 
 static p8_dialog_t browse_dialog;
@@ -446,6 +451,8 @@ static void browse_init(void)
     p8_dialog_init(&browse_dialog, NULL, browse_controls, sizeof(browse_controls) / sizeof(browse_controls[0]), P8_WIDTH);
     browse_dialog.draw_border = false;
     browse_dialog.padding = 0;
+
+    callout_showing = true;
 }
 
 static void browse_show(void)
@@ -499,6 +506,11 @@ static void browse_update(void)
     bool action2_pressed = ((m_buttonsp[0] & BUTTON_MASK_ACTION2) != 0);
 
     if (any_button) {
+        if (callout_showing) {
+            callout_showing = false;
+            p8_dialog_draw(&browse_dialog);
+        }
+
         if (preview_showing) {
             preview_showing = false;
             p8_dialog_set_showing(&preview_dialog, false);
@@ -676,6 +688,18 @@ static void browse_update(void)
         preview_last_button_time = p8_clock();
 }
 
+static void draw_callout(void)
+{
+    int callout_x = P8_WIDTH - CALLOUT_WIDTH;
+    int callout_y = P8_HEIGHT - CALLOUT_HEIGHT - 8;
+
+    overlay_draw_rectfill(callout_x, callout_y, callout_x + CALLOUT_WIDTH - 1, callout_y + CALLOUT_HEIGHT - 1, 1);
+    overlay_draw_rect(callout_x + 1, callout_y + 1, callout_x + CALLOUT_WIDTH - 2, callout_y + CALLOUT_HEIGHT - 2, 7);
+
+    overlay_draw_simple_text("press X / button 2", callout_x + 4, callout_y + 4, 7);
+    overlay_draw_simple_text("for bbs download", callout_x + 4, callout_y + 12, 7);
+}
+
 static void browse_draw(int x, int y, int w, int h)
 {
     (void)x;
@@ -687,6 +711,10 @@ static void browse_draw(int x, int y, int w, int h)
 
     if (preview_showing)
         p8_dialog_draw(&preview_dialog);
+
+    // Draw callout for X button discoverability
+    if (callout_showing)
+        draw_callout();
 }
 
 void browse_shutdown(void)
