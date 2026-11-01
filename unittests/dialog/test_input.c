@@ -100,7 +100,7 @@ void test_backspace_with_selection(void **state)
     p8_dialog_update(&test_dialog);
 
     assert_string_equal(test_buffer, "hello ");
-    assert_int_equal(test_controls[0].data.inputbox.cursor_pos, 5);
+    assert_int_equal(test_controls[0].data.inputbox.cursor_pos, 6);
 }
 
 /* Backspace without selection */
@@ -175,7 +175,7 @@ void test_typing_in_middle(void **state)
     strcpy(test_buffer, "hello");
 
     /* Set cursor in middle */
-    test_controls[0].data.inputbox.cursor_pos = 2;  /* Between 'l' and 'l' */
+    test_controls[0].data.inputbox.cursor_pos = 3;  /* Between 'l' and 'l' */
     
     /* Reset selection */
     test_controls[0].data.inputbox.select_start = -1;
@@ -187,5 +187,5 @@ void test_typing_in_middle(void **state)
     p8_dialog_update(&test_dialog);
 
     assert_string_equal(test_buffer, "helxlo");
-    assert_int_equal(test_controls[0].data.inputbox.cursor_pos, 3);
+    assert_int_equal(test_controls[0].data.inputbox.cursor_pos, 4);
 }
