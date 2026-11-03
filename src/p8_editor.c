@@ -154,7 +154,7 @@ static void handle_action(p8_dialog_t *dialog, int action)
                 if (tab_subeditors[i]->sync)
                     tab_subeditors[i]->sync();
             }
-            int ret = write_cart_p8(m_current_cart_file_name, m_lua_script, m_cart_memory);
+            int ret = write_cart_p8(m_current_cart_file_name, m_lua_script, m_cart_memory, m_cart_label);
             if (ret == 0) {
                 cart_modified = false;
             } else {
@@ -246,7 +246,7 @@ void p8_editor_autosave(void)
             if (tab_subeditors[i]->sync)
                 tab_subeditors[i]->sync();
         }
-        int ret = write_cart_p8(autosave_file_path, m_lua_script, m_cart_memory);
+        int ret = write_cart_p8(autosave_file_path, m_lua_script, m_cart_memory, m_cart_label);
         if (ret == 0) {
             FILE *fh = fopen(autosave_metadata_file_path, "wt");
             if (fh) {

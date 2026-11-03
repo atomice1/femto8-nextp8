@@ -70,7 +70,7 @@ void p8_menuitem_reset_all(void)
     }
 }
 
-// Call a custom menuitem Lua callback.
+// Call a custom menuitem Lua callback
 // button: button bitmask (1=left, 2=right, 112=selected/O+X+Pause)
 // Returns true if the callback returned a truthy value (keep menu open).
 static bool call_menuitem_callback(int lua_callback_ref, int button)
@@ -91,6 +91,56 @@ static bool call_menuitem_callback(int lua_callback_ref, int button)
 
 // Action IDs for custom menu items: index 0..4 → 100..104
 #define CUSTOM_MENUITEM_ACTION_BASE 100
+
+/**
+ * Capture the main screen and convert to cart label format.
+ * Main screen is 4-bits per pixel; label is 8-bits per pixel (palette index).
+ * For each main screen pixel: look up the pixel value in the current palette
+ * and use the result as the 8-bit label pixel value.
+ */
+static void capture_screen_to_label(uint8_t *label_buffer)
+{
+    uint8_t *screen = m_memory + MEMORY_SCREEN;  // 4-bit pixels
+    uint8_t *palette = m_memory + MEMORY_PALETTES + PALTYPE_SCREEN * 16;  // current screen palette
+
+    // The screen is 128x128 = 16384 pixels stored as 8192 bytes (4-bit per pixel)
+    // We need to expand to 16384 bytes (8-bit per pixel palette indices)
+
+    for (int i = 0; i < 8192; i++) {
+        uint8_t byte = screen[i];
+        // Each byte contains two 4-bit pixels
+        uint8_t pixel1 = byte & 0x0F; // low nibble
+        uint8_t pixel2 = byte >> 4;   // high nibble
+
+        // Look up each pixel in the palette
+        uint8_t palette_index1 = palette[pixel1] & 0x1f;
+        uint8_t palette_index2 = palette[pixel2] & 0x1f;
+
+        // Store as 8-bit palette indices
+        label_buffer[i * 2] = palette_index1;
+        label_buffer[i * 2 + 1] = palette_index2;
+    }
+}
+
+/**
+ * Handle "snap as label" action from pause menu.
+ * Captures screen to label buffer, marks cart as modified, and shows confirmation.
+ */
+static void update_cart_label(void)
+{
+    // Capture screen to label buffer
+    capture_screen_to_label(m_cart_label);
+
+    // Show confirmation and close menu
+    p8_dialog_control_t controls[] = {
+        DIALOG_LABEL("cart label updated"),
+        DIALOG_BUTTONBAR_OK_ONLY()
+    };
+    p8_dialog_t dialog;
+    p8_dialog_init(&dialog, NULL, controls, 2, 0);
+    p8_dialog_run(&dialog);
+    p8_dialog_cleanup(&dialog);
+}
 
 void p8_show_pause_menu(void)
 {
@@ -129,7 +179,8 @@ void p8_show_pause_menu(void)
     pause_controls[num_controls++] = (p8_dialog_control_t)DIALOG_MENUITEM("show version", 2);
     pause_controls[num_controls++] = (p8_dialog_control_t)DIALOG_MENUITEM("controls", 3);
     pause_controls[num_controls++] = (p8_dialog_control_t)DIALOG_MENUITEM("options", 4);
-    pause_controls[num_controls++] = (p8_dialog_control_t)DIALOG_MENUITEM("quit", 5);
+    pause_controls[num_controls++] = (p8_dialog_control_t)DIALOG_MENUITEM("snap as label", 5);
+    pause_controls[num_controls++] = (p8_dialog_control_t)DIALOG_MENUITEM("quit", 6);
 
     p8_dialog_t pause_dialog;
     p8_dialog_init(&pause_dialog, NULL, pause_controls, num_controls, P8_WIDTH / 2);
@@ -204,7 +255,10 @@ void p8_show_pause_menu(void)
         case 4: // Options
             p8_show_options_dialog();
             break;
-        case 5: // Quit
+        case 5: // Update cart label
+            update_cart_label();
+            break;
+        case 6: // Quit
             p8_abort();
             break;
         default:

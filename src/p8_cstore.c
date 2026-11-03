@@ -67,7 +67,7 @@ static int write_music(FILE *f, const uint8_t *src)
     return 0;
 }
 
-int write_cart_p8(const char *path, const char *lua_script, const uint8_t *memory)
+int write_cart_p8(const char *path, const char *lua_script, const uint8_t *memory, const uint8_t *label)
 {
     if (!path || !memory) {
         errno = EINVAL;
@@ -159,6 +159,21 @@ int write_cart_p8(const char *path, const char *lua_script, const uint8_t *memor
         goto error;
     if (write_music(f, memory + MEMORY_MUSIC) < 0)
         goto error;
+
+    if (label) {
+        if (fprintf(f, "__label__\n") < 0)
+            goto error;
+        const char hex_chars[] = "0123456789abcdefghijklmnopqrstuv";
+        for (int y = 0; y < 128; y++) {
+            for (int x = 0; x < 128; x++) {
+                uint8_t color = label[y * 128 + x];
+                if (fprintf(f, "%c", hex_chars[color]) < 0)
+                    goto error;
+            }
+            if (fprintf(f, "\n") < 0)
+                goto error;
+        }
+    }
 
     if (fprintf(f, "\n") < 0)
         goto error;

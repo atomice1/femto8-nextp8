@@ -542,7 +542,7 @@ static int parse_p8_ram(const char *file_name, uint8_t *buffer, int size, uint8_
         *lua_script = NULL;
 
     if (label_image)
-        memset(label_image, 0, 0x4000);
+        memset(label_image, 0, CART_LABEL_SIZE);
 
     while ((line = strsep(&rest, "\n")) != NULL)
     {
@@ -601,18 +601,18 @@ static int parse_p8_ram(const char *file_name, uint8_t *buffer, int size, uint8_
         }
         case P8TYPE_LABEL:
         {
+            // Store in label_image buffer (16KB buffer passed from outside)
+            // 128 rows × 128 pixels = 16384 bytes
             if (label_image) {
                 const char *hex_chars = "0123456789abcdefghijklmnopqrstuv";
-                int x = 0;
-                for (int i = 0; i < line_length - 1 && x < 128; i++) {
-                    char c = line[i];
-                    const char *pos = strchr(hex_chars, c);
-                    if (pos) {
-                        label_image[write_offset * 128 + x] = (uint8_t)(pos - hex_chars);
-                        x++;
+                if (write_offset < 128 * 128) {
+                    for (int i = 0; i < line_length - 1 && i < 128; i++) {
+                        char c = line[i];
+                        const char *pos = strchr(hex_chars, c);
+                        if (pos)
+                            label_image[write_offset++] = (uint8_t)(pos - hex_chars);
                     }
                 }
-                if (x > 0) write_offset++;
             }
             break;
         }

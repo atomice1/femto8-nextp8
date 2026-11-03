@@ -72,6 +72,8 @@ static void p8_reset_cart_and_screen(void);
 uint8_t *m_memory = NULL;
 uint8_t *m_cart_memory = NULL;
 uint8_t *m_temp_cart_memory = NULL;
+uint8_t *m_cart_label = NULL;      // 16KB buffer for cart label (128x128 4-bit pixels as 8-bit palette indices)
+uint8_t *m_temp_cart_label = NULL; // 16KB temp buffer for label during cart loading
 uint8_t *m_overlay_memory = NULL;
 uint8_t *m_file_buffer = NULL;
 uint8_t *m_decompression_buffer = NULL;
@@ -250,12 +252,16 @@ int p8_init()
     m_decompression_buffer = (uint8_t *)malloc(DECOMPRESSION_BUFFER_SIZE);
     m_lua_script  = (char *)malloc(LUA_SCRIPT_SIZE);
     m_temp_lua_script  = (char *)malloc(LUA_SCRIPT_SIZE);
+    m_cart_label = (uint8_t *)malloc(CART_LABEL_SIZE);
+    m_temp_cart_label = (uint8_t *)malloc(CART_LABEL_SIZE);
 
-    if (!m_memory || !m_cart_memory || !m_overlay_memory || !m_file_buffer || !m_decompression_buffer || !m_lua_script || !m_temp_lua_script) {
+    if (!m_memory || !m_cart_memory || !m_cart_label || !m_temp_cart_label || !m_overlay_memory || !m_file_buffer || !m_decompression_buffer || !m_lua_script || !m_temp_lua_script) {
         fputs("Out of memory\n", stderr);
         free(m_memory);
         free(m_cart_memory);
         free(m_temp_cart_memory);
+        free(m_cart_label);
+        free(m_temp_cart_label);
         free(m_overlay_memory);
         free(m_file_buffer);
         free(m_decompression_buffer);
@@ -264,6 +270,8 @@ int p8_init()
         m_memory = NULL;
         m_cart_memory = NULL;
         m_temp_cart_memory = NULL;
+        m_cart_label = NULL;
+        m_temp_cart_label = NULL;
         m_overlay_memory = NULL;
         m_file_buffer = NULL;
         m_decompression_buffer = NULL;
@@ -274,6 +282,8 @@ int p8_init()
 
     memset(m_memory, 0, MEMORY_SIZE);
     memset(m_cart_memory, 0, CART_MEMORY_SIZE);
+    memset(m_cart_label, 0, CART_LABEL_SIZE);
+    memset(m_temp_cart_label, 0, CART_LABEL_SIZE);
     memset(m_overlay_memory, (OVERLAY_TRANSPARENT_COLOR << 4) | OVERLAY_TRANSPARENT_COLOR, MEMORY_SCREEN_SIZE);
     m_lua_script[0] = '\0';
     m_real_current_cart_file_name[0] = '\0';
@@ -345,12 +355,14 @@ int p8_load(const char *file_name, const char *param, const char *bbs_cart_id, c
 
     printf("Loading %s\n", file_name);
     memset(m_temp_cart_memory, 0, CART_MEMORY_SIZE);
-    if (parse_cart_file(file_name, m_temp_cart_memory, m_file_buffer, m_decompression_buffer, m_lua_script, NULL) != 0) {
+    memset(m_temp_cart_label, 0, CART_LABEL_SIZE);
+    if (parse_cart_file(file_name, m_temp_cart_memory, m_file_buffer, m_decompression_buffer, m_lua_script, m_temp_cart_label) != 0) {
         p8_show_io_icon(false);
         return -1;
     }
 
     memcpy(m_cart_memory, m_temp_cart_memory, CART_MEMORY_SIZE);
+    memcpy(m_cart_label, m_temp_cart_label, CART_LABEL_SIZE);
     strtcpy(m_param_string, param ? param : "", sizeof(m_param_string));
     strtcpy(m_bbs_cart_id, bbs_cart_id ? bbs_cart_id : "", sizeof(m_bbs_cart_id));
     strtcpy(m_breadcrumb, breadcrumb ? breadcrumb : "", sizeof(m_breadcrumb));
@@ -388,7 +400,8 @@ int p8_load_ram(uint8_t *buffer, int size)
 
     p8_show_io_icon(true);
 
-    int ret = parse_cart_ram(buffer, size, m_cart_memory, m_decompression_buffer, m_lua_script, NULL);
+    memset(m_temp_cart_label, 0, CART_LABEL_SIZE);
+    int ret = parse_cart_ram(buffer, size, m_cart_memory, m_decompression_buffer, m_lua_script, m_cart_label);
 
     p8_show_io_icon(false);
     return ret;
@@ -513,6 +526,8 @@ int p8_shutdown()
 
     free(m_cart_memory);
     free(m_temp_cart_memory);
+    free(m_cart_label);
+    free(m_temp_cart_label);
     free(m_memory);
     free(m_overlay_memory);
     free(m_file_buffer);
@@ -520,6 +535,9 @@ int p8_shutdown()
     free(m_lua_script);
     free(m_temp_lua_script);
     m_cart_memory = NULL;
+    m_temp_cart_memory = NULL;
+    m_cart_label = NULL;
+    m_temp_cart_label = NULL;
     m_memory = NULL;
     m_overlay_memory = NULL;
     m_file_buffer = NULL;
@@ -1139,6 +1157,7 @@ void p8_new_cart(void)
     m_current_cart_file_name[0] = '\0';
     m_real_current_cart_file_name[0] = '\0';
     memset(m_cart_memory, 0, CART_MEMORY_SIZE);
+    memset(m_cart_label, 0, CART_LABEL_SIZE);
     memset(m_memory, 0, CART_MEMORY_SIZE);
     m_lua_script[0] = '\0';
     p8_editor_invalidate();

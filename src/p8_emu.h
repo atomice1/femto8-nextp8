@@ -139,6 +139,7 @@ extern char reloc_options_ini_path[32];
 
 #define MEMORY_SIZE (1024 * 64)
 #define CART_MEMORY_SIZE 0x4300
+#define CART_LABEL_SIZE 0x4000  // 16KB = 128x128 4-bit pixels stored as 8-bit palette indices
 
 #define MEMORY_PALETTES 0x5f00
 #define MEMORY_CLIPRECT 0x5f20
@@ -286,6 +287,8 @@ extern p8_clock_t m_start_time;
 extern uint8_t *m_memory;
 extern uint8_t *m_cart_memory;
 extern uint8_t *m_temp_cart_memory;
+extern uint8_t *m_cart_label;      // 16KB buffer for cart label (128x128 4-bit pixels as 8-bit palette indices)
+extern uint8_t *m_temp_cart_label; // 16KB temp buffer for label during cart loading
 extern uint8_t *m_overlay_memory;
 extern uint8_t *m_file_buffer;
 extern uint8_t *m_decompression_buffer;
