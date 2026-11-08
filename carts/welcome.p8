@@ -2,17 +2,33 @@ pico-8 cartridge // http://www.pico-8.com
 version 43
 __lua__
 ang = 0
+stars = {}
+num_stars = 1000
+gvy = 1
+top = 384
+spal = {1,5,6,7}
 music(0)
 function _update()
  ang += 1/150
 end
 function _draw()
  cls()
+ for i=1,num_stars do
+   star = stars[i]
+   if star.x >= 0 and star.x < 128 and star.y >= 0 and star.y < 128 then
+     pset(star.x, star.y, star.c)
+   end
+   star.y += star.vy
+   if star.y >= 128 then
+     star.y -= 128+top
+   end
+ end
+ color(6)
  print("welcome to", 44, 20)
  print("copy your carts to", 28, 92)
  print("/machines/nextp8/carts", 20, 98)
- print("press \f7break/esc\f6", 34, 110)
- print("to edit this cart", 30, 116)
+ print("or create carts from", 24, 110)
+ print("scratch in the editor", 22, 116)
  local x=64
  local y=64
  local tx=0
@@ -54,6 +70,28 @@ function _draw()
   toffy+=tstep
  end
 end
+function _init()
+  for i=1,num_stars do
+    x = rnd(128)
+    y = rnd(128+top)-top
+    z = rnd(256)+32
+    sz = rnd(2)
+    c1 = sz * sz * sz
+    c2 = c1 * 40 / z
+    c3 = flr(min(max(c2, 1), 4))
+    c = spal[c3]
+    vy = gvy * 40 / z
+    star = {}
+    star.x = x
+    star.y = y
+    star.z = z
+    star.c = c
+    star.vy = vy
+    star.sz = sz
+    add(stars, star)
+  end
+end
+
 __gfx__
 000000008800aaa0b0b0ccc077707770000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
 000000008080a000b0b00c0070707070000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
