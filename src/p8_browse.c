@@ -49,8 +49,8 @@ extern int wrap_text(const char *text, int max_lines, int max_chars_per_line, ch
 #define PREVIEW_SHOW_DELAY_MS 500
 #define PREVIEW_CHARS_PER_LINE (PREVIEW_DIALOG_CONTENT_WIDTH / GLYPH_WIDTH)
 
-#define CALLOUT_WIDTH 80
-#define CALLOUT_HEIGHT 22
+#define CALLOUT_WIDTH 84
+#define CALLOUT_HEIGHT 38
 
 #define INITIAL_FILENAME_MEM_SIZE 8192
 #define INITIAL_CAPACITY 100
@@ -696,8 +696,11 @@ static void draw_callout(void)
     overlay_draw_rectfill(callout_x, callout_y, callout_x + CALLOUT_WIDTH - 1, callout_y + CALLOUT_HEIGHT - 1, 1);
     overlay_draw_rect(callout_x + 1, callout_y + 1, callout_x + CALLOUT_WIDTH - 2, callout_y + CALLOUT_HEIGHT - 2, 7);
 
-    overlay_draw_simple_text("press X / button 2", callout_x + 4, callout_y + 4, 7);
-    overlay_draw_simple_text("for bbs download", callout_x + 4, callout_y + 12, 7);
+
+    overlay_draw_simple_text("press extend+1 / f1", callout_x + 4, callout_y + 4, 7);
+    overlay_draw_simple_text("for editor", callout_x + 4, callout_y + 12, 7);
+    overlay_draw_simple_text("press X / button 2", callout_x + 4, callout_y + 20, 7);
+    overlay_draw_simple_text("for bbs download", callout_x + 4, callout_y + 28, 7);
 }
 
 static void browse_draw(int x, int y, int w, int h)
