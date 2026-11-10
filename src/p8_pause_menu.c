@@ -16,6 +16,7 @@
 #include "p8_controls_dialog.h"
 #include "p8_options_dialog.h"
 #include "p8_audio.h"
+#include "p8_preview.h"
 #include "lua.h"
 #include "lauxlib.h"
 
@@ -130,6 +131,9 @@ static void update_cart_label(void)
 {
     // Capture screen to label buffer
     capture_screen_to_label(m_cart_label);
+
+    // Invalidate preview cache for current cart
+    p8_preview_cache_clear();
 
     // Show confirmation and close menu
     p8_dialog_control_t controls[] = {
