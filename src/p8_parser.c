@@ -386,7 +386,7 @@ static void convert_utf8_to_p8scii(uint8_t *buffer, size_t len)
         if (*read_ptr >= 0x80) {
             uint8_t symbol_length;
             int p8_index = get_p8_symbol((const char *)read_ptr, end_ptr - read_ptr, &symbol_length);
-            
+
             if (p8_index >= 0) {
                 *write_ptr++ = (uint8_t)p8_index;
                 read_ptr += symbol_length;
