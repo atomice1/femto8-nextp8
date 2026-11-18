@@ -313,9 +313,18 @@ int p8_init()
 static int p8_init_lcd(void)
 {
 #if defined(NEXTP8)
+    vfrontreq = *(volatile uint8_t *)_VFRONT;
+    int vback = 1 - vfrontreq;
+    memset((uint8_t *)_PALETTE_BASE, 0, 16);
+    memset((uint8_t *)_BACK_BUFFER_BASE, 0, _FRAME_BUFFER_SIZE);
+    memset((uint8_t *)_OVERLAY_BACK_BUFFER_BASE, 0, _FRAME_BUFFER_SIZE);
+    *(volatile uint8_t *) _VFRONTREQ = vfrontreq = vback;
+    while (*(volatile uint8_t *) _VFRONT != vfrontreq) {
+        // wait for previous flip to complete
+    }
+    memset((uint8_t *)_OVERLAY_BACK_BUFFER_BASE, 0, _FRAME_BUFFER_SIZE);
     uint8_t overlay_ctrl_reg = _OVERLAY_ENABLE_BIT | (OVERLAY_TRANSPARENT_COLOR & _OVERLAY_TRANSPARENT_MASK);
     *(volatile uint8_t *)_OVERLAY_CONTROL = overlay_ctrl_reg;
-    vfrontreq = *(volatile uint8_t *)_VFRONT;
 #elif defined(__DA1470x__)
     gdi_set_layer_start(HW_LCDC_LAYER_0, 0, 0);
 
