@@ -299,9 +299,13 @@ static void map_handle_mouse_buttons(int mx, int my, int buttons, int buttonsp, 
             if (map_scroll_x > MAP_COLS - MAP_VIEW_COLS) map_scroll_x = MAP_COLS - MAP_VIEW_COLS;
             if (map_scroll_y < 0) map_scroll_y = 0;
             if (map_scroll_y > MAP_ROWS - MAP_VIEW_ROWS) map_scroll_y = MAP_ROWS - MAP_VIEW_ROWS;
+            /* Only consume whole tiles so slow drags still accumulate */
+            map_pan_last_mx += (dx / 8) * 8;
+            map_pan_last_my += (dy / 8) * 8;
+        } else {
+            map_pan_last_mx = mx;
+            map_pan_last_my = my;
         }
-        map_pan_last_mx = mx;
-        map_pan_last_my = my;
     } else {
         map_pan_last_mx = -1;
         map_pan_last_my = -1;
