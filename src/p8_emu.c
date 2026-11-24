@@ -255,7 +255,7 @@ int p8_init()
     m_cart_label = (uint8_t *)malloc(CART_LABEL_SIZE);
     m_temp_cart_label = (uint8_t *)malloc(CART_LABEL_SIZE);
 
-    if (!m_memory || !m_cart_memory || !m_cart_label || !m_temp_cart_label || !m_overlay_memory || !m_file_buffer || !m_decompression_buffer || !m_lua_script || !m_temp_lua_script) {
+    if (!m_memory || !m_cart_memory || !m_temp_cart_memory || !m_cart_label || !m_temp_cart_label || !m_overlay_memory || !m_file_buffer || !m_decompression_buffer || !m_lua_script || !m_temp_lua_script) {
         fputs("Out of memory\n", stderr);
         free(m_memory);
         free(m_cart_memory);
