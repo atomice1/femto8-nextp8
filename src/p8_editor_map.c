@@ -33,6 +33,7 @@ static int  map_cursor_x   = 0;   /* selected tile column 0..127  */
 static int  map_cursor_y   = 0;   /* selected tile row    0..31   */
 static int  map_pan_last_mx = -1; /* mouse x at last pan frame, -1=none */
 static int  map_pan_last_my = -1; /* mouse y at last pan frame */
+static bool map_paint_undo_pushed = false; /* undo snapshot taken for this LMB drag */
 static int  map_scroll_x   = 0;   /* leftmost visible column      */
 static int  map_scroll_y   = 0;   /* topmost visible row          */
 static int  map_sel_sprite = 0;   /* tile to paint (0..255)       */
@@ -282,6 +283,8 @@ static void map_handle_mouse_buttons(int mx, int my, int buttons, int buttonsp, 
     int lmb_held    = buttons & 1;
     int lmb_pressed = (buttonsp & 1);
 
+    if (!lmb_held) map_paint_undo_pushed = false;
+
     int cy = GLYPH_HEIGHT;                         /* content area y = 6   */
     int map_area_h = MAP_VIEW_ROWS * 8;            /* = 96 px              */
 
@@ -347,8 +350,12 @@ static void map_handle_mouse_buttons(int mx, int my, int buttons, int buttonsp, 
                     map_y >= 0 && map_y < MAP_ROWS) {
                     map_cursor_x = map_x;
                     map_cursor_y = map_y;
-                    int lmb_pressed_now = (buttonsp & 1);
-                    if (lmb_pressed_now) { p8_editor_undo_push(map_undo_ctx); }
+                    /* One snapshot per drag, even if the drag started
+                     * outside the map area */
+                    if (!map_paint_undo_pushed) {
+                        p8_editor_undo_push(map_undo_ctx);
+                        map_paint_undo_pushed = true;
+                    }
                     m_cart_memory[MEMORY_MAP + map_y * MAP_COLS + map_x] =
                         (uint8_t)map_sel_sprite;
                 }
