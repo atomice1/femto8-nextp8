@@ -113,9 +113,13 @@ static void capture_screen_to_label(uint8_t *label_buffer)
         uint8_t pixel1 = byte & 0x0F; // low nibble
         uint8_t pixel2 = byte >> 4;   // high nibble
 
-        // Look up each pixel in the palette
-        uint8_t palette_index1 = palette[pixel1] & 0x1f;
-        uint8_t palette_index2 = palette[pixel2] & 0x1f;
+        // Look up each pixel in the palette. Bit 7 of a screen palette
+        // entry selects the extended colours, which are label colours 16-31
+        // (same mapping as the renderer's color_index()).
+        uint8_t c1 = palette[pixel1];
+        uint8_t c2 = palette[pixel2];
+        uint8_t palette_index1 = ((c1 >> 3) & 0x10) | (c1 & 0x0f);
+        uint8_t palette_index2 = ((c2 >> 3) & 0x10) | (c2 & 0x0f);
 
         // Store as 8-bit palette indices
         label_buffer[i * 2] = palette_index1;
