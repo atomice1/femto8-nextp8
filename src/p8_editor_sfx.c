@@ -1292,6 +1292,8 @@ static void sfx_handle_keypress(int scancode, int keypress, int keymod)
                 /* Number key handling in tracker mode */
                 if (sfx_mode == 1 && scancode >= SCANCODE_1 && scancode <= SCANCODE_0) {
                     int digit = (scancode == SCANCODE_0) ? 0 : (scancode + 1 - SCANCODE_1);
+                    if (sfx_field_cursor >= 1 && sfx_field_cursor <= 3)
+                        sfx_undo_maybe_push();
                     /* In both edit and non-edit mode: if wave/vol/eff column is selected, set that value */
                     switch (sfx_field_cursor) {
                         case 1: { /* wave: 0-7 */
