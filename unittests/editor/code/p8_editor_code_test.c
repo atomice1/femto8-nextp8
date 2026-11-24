@@ -8,6 +8,7 @@
 /* Test suite declarations */
 extern void test_init(void **state);
 extern void test_shutdown(void **state);
+extern void test_invalidate_hidden_then_sync(void **state);
 extern void test_insert_char(void **state);
 extern void test_insert_text_middle(void **state);
 extern void test_insert_text_end(void **state);
@@ -76,6 +77,7 @@ int main(int argc, char *argv[])
     const struct CMUnitTest tests[] = {
         cmocka_unit_test_setup_teardown(test_init, setup, teardown),
         cmocka_unit_test_setup_teardown(test_shutdown, setup, teardown),
+        cmocka_unit_test_setup_teardown(test_invalidate_hidden_then_sync, setup, teardown),
         cmocka_unit_test_setup_teardown(test_insert_char, setup, teardown),
         cmocka_unit_test_setup_teardown(test_insert_text_middle, setup, teardown),
         cmocka_unit_test_setup_teardown(test_insert_text_end, setup, teardown),

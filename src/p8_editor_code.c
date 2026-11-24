@@ -204,7 +204,8 @@ static void free_lines(void)
         assert(line_capacities == NULL);
     }
 
-    sync_required = true;
+    /* The lines have been discarded, so there is nothing left to write back. */
+    sync_required = false;
 }
 
 /* Extend the per-line colour cache from syn_valid_lines up to line_count.
@@ -1724,7 +1725,7 @@ static void code_invalidate(void)
 
 static void code_sync(void)
 {
-    if (sync_required) {
+    if (sync_required && lines) {
         join_lines(&m_lua_script);
         sync_required = false;
     }

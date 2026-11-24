@@ -37,3 +37,23 @@ void test_shutdown(void **state)
     assert_int_equal(undo_depth, 0);
     assert_int_equal(redo_depth, 0);
 }
+
+/* Test: invalidating while the code tab is hidden must not wipe the script
+ * on the next sync (e.g. a cart loaded while another editor tab is active). */
+void test_invalidate_hidden_then_sync(void **state)
+{
+    char script[64] = "print(1)\nprint(2)\n";
+    char *saved_script = m_lua_script;
+    m_lua_script = script;
+
+    code_show();
+    code_hide();
+    code_invalidate();
+    code_sync();
+
+    assert_string_equal(script, "print(1)\nprint(2)\n");
+
+    code_shutdown();
+    code_init();
+    m_lua_script = saved_script;
+}
