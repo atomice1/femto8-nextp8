@@ -189,12 +189,12 @@ function _draw()
   if state==0 then
     print("press 🅾️ to start", 32, 100, 7)
   elseif state==1 then
-    if foodx != lastfoodx then
+    if foodx != lastfoodx or foody != lastfoody then
       rectfill(lastfoodx, lastfoody, lastfoodx+1, lastfoody+1, 0)
     end
     draw_segments(lasttail, tail)
     draw_segments(lasthead, #tailx)
-    if foodx != lastfoodx then
+    if foodx != lastfoodx or foody != lastfoody then
     	 rectfill(foodx, foody, foodx+1, foody+1, 15)
     	 lastfoodx=foodx
     	 lastfoody=foody
