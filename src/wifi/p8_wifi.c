@@ -143,23 +143,49 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
     return 0;
 }
 
+/* Escape a string for use inside a quoted AT command parameter.
+ * The ESP AT firmware requires '"', ',' and '\\' to be backslash-escaped. */
+static int escape_at_string(char *dst, size_t dst_size, const char *src)
+{
+    size_t n = 0;
+    for (; *src; src++) {
+        bool special = (*src == '"' || *src == ',' || *src == '\\');
+        if (n + (special ? 2 : 1) >= dst_size) {
+            errno = ENAMETOOLONG;
+            return -1;
+        }
+        if (special)
+            dst[n++] = '\\';
+        dst[n++] = *src;
+    }
+    dst[n] = '\0';
+    return 0;
+}
+
 /* Connect to Wi-Fi access point */
 int wifi_connect(const char *ssid, const char *password, const char *bssid)
 {
     char cmd[256];
     char response[AT_RESPONSE_BUF_SIZE];
+    char ssid_esc[WIFI_MAX_SSID_LEN * 2 + 1];
+    char password_esc[WIFI_MAX_PASSWORD_LEN * 2 + 1];
 
     if (_esp_init() < 0) {
+        return -1;
+    }
+
+    if (escape_at_string(ssid_esc, sizeof(ssid_esc), ssid) < 0 ||
+        escape_at_string(password_esc, sizeof(password_esc), password ? password : "") < 0) {
         return -1;
     }
 
     /* Build AT+CWJAP_DEF command */
     if (bssid && bssid[0]) {
         snprintf(cmd, sizeof(cmd), "AT+CWJAP_DEF=\"%s\",\"%s\",\"%s\"",
-                 ssid, password ? password : "", bssid);
+                 ssid_esc, password_esc, bssid);
     } else {
         snprintf(cmd, sizeof(cmd), "AT+CWJAP_DEF=\"%s\",\"%s\"",
-                 ssid, password ? password : "");
+                 ssid_esc, password_esc);
     }
 
     /* Send command */
