@@ -98,7 +98,7 @@ function two_dp(n)
   ws = tostr(w)
   fs = tostr(f)
   if #fs <2 then
-    fs = fs .. "0"
+    fs = "0" .. fs
   end
   return ws .. "." .. fs
 end
