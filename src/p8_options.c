@@ -9,6 +9,7 @@
 
 #include "p8_options.h"
 #include "p8_audio.h"
+#include "p8_emu.h"
 
 /* Global options variable */
 p8_options_t g_options = {
@@ -16,8 +17,12 @@ p8_options_t g_options = {
     .autosave_enabled = true  /* Default autosave enabled */
 };
 
-/* Options file path */
+/* Options file path (relocated to the SD card on nextp8) */
+#ifdef OPTIONS_INI_PATH
+#define OPTIONS_FILE OPTIONS_INI_PATH
+#else
 #define OPTIONS_FILE "options.ini"
+#endif
 
 /**
  * Load options from options.ini.
