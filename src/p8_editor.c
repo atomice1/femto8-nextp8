@@ -136,11 +136,13 @@ static void handle_action(p8_dialog_t *dialog, int action)
             p8_dialog_action_t result = p8_dialog_run(&save_dialog);
             p8_dialog_cleanup(&save_dialog);
             if (result.type == DIALOG_RESULT_ACCEPTED) {
-                if (p8_resolve_relative_path(m_current_cart_file_name, file_name, sizeof(m_current_cart_file_name), true) < 0) {
+                char resolved[sizeof(m_current_cart_file_name)];
+                if (p8_resolve_relative_path(resolved, file_name, sizeof(resolved), true) < 0) {
                     const char *error_lines[] = { "invalid file name" };
                     p8_show_error_dialog(error_lines, 1, P8_ERROR_ERROR);
                     break;
                 }
+                strtcpy(m_current_cart_file_name, resolved, sizeof(m_current_cart_file_name));
                 handle_action(dialog, EDITOR_ACTION_SAVE);
             }
             break;
