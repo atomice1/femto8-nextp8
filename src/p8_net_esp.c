@@ -255,8 +255,9 @@ ssize_t net_recv(void *data, unsigned max_length)
             continue;
         }
 
-        /* Check for CLOSED pattern in parallel */
-        if (closed_pos < 6) {
+        /* Check for CLOSED pattern in parallel (only between +IPD messages:
+         * the payload itself may legitimately contain "CLOSED") */
+        if (state != READING_DATA && closed_pos < 6) {
             const char *closed = "CLOSED";
             if (ch == closed[closed_pos]) {
                 closed_pos++;
@@ -313,6 +314,7 @@ ssize_t net_recv(void *data, unsigned max_length)
                     }
                     state = READING_DATA;
                     data_read = 0;  /* Reset for new message */
+                    closed_pos = 0;
                 } else {
                     state = LOOKING_FOR_PLUS;
                 }
