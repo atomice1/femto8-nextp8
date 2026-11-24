@@ -7,7 +7,7 @@ __lua__
 startspeed=2
 jumpvy=4
 grav=0.3
-tmap_size=4096
+tmap_size=4000 -- track wraps; *8 must stay below 32768
 suppress=false
 speedinc=0.004
 
@@ -35,6 +35,10 @@ end
 function _update()
   if py<128 then
     runx+=speed
+    -- loop the track (it's a multiple of 40 tiles, so the scenery matches)
+    if runx>=#tmap*8 then
+      runx-=#tmap*8
+    end
     anim=(anim+speed/4)%5
     speed+=speedinc
     score+=1/30
@@ -69,8 +73,8 @@ function _update()
   else
     if fall==0 then
       o=flr(runx/8)
-      t1=tmap[(o+1)+2]
-      t2=tmap[(o+2)+2]
+      t1=tile(o+2)
+      t2=tile(o+3)
       if t1==0 and t2==0 then
         fall=1
       end
@@ -115,9 +119,9 @@ function _draw()
   pt=0
   for i=-6,21 do
     if o+i>=0 then
-      t=tmap[(o+i)+2]
-      nt=tmap[(o+i)+3]
-      pt=tmap[(o+i)+1]
+      t=tile(o+i+1)
+      nt=tile(o+i+2)
+      pt=tile(o+i)
       if t > 0 then
         if pt == 0 then
           s=138
@@ -161,6 +165,11 @@ function _draw()
   print(s, 128-#s*4, 0, col)
 end
 
+-- track tile n (0-based), wrapping at the end of the track
+function tile(n)
+  return tmap[n%#tmap+1]
+end
+
 function init_map()
   srand(0x4269);
   tmap={}
@@ -197,6 +206,11 @@ function init_map()
     for n=1,rn do
       add(tmap,0)
     end
+  end
+  -- trim to a multiple of 40 tiles so the scenery lines up when the
+  -- track wraps back to the start
+  while #tmap%40!=0 do
+    deli(tmap)
   end
 end
 
