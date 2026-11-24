@@ -1747,7 +1747,7 @@ void p8_editor_code_set_line(int line)
         return;
     if (line < 1) line = 1;
     if (line > line_count) line = line_count;
-    if (cursor_line != line) {
+    if (cursor_line != line - 1) {
         cursor_line = line - 1;
         cursor_col = 0;
         scroll_offset_x = 0;
