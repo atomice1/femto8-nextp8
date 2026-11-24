@@ -989,22 +989,22 @@ void p8_update_input()
             else
                 keymap_page = usb_hid_scancode_to_name[page_index];
         }
-        if (keymap_page) {
-            if (press) {
-                // Key press event: fire immediately and arm repeat
-                unsigned resolved_scancode = resolve_key_alias(scancode, keymod);
-                char ch = (scancode < 256) ? keymap_page[scancode] : '\0';
-                queue_keypress(resolved_scancode, ch, keymod);
-                if (!is_modifier(scancode)) {
-                    repeat_sc = resolved_scancode;
-                    repeat_char = ch;
-                    repeat_mod = keymod;
-                    repeat_down_time = p8_clock();
-                    repeat_first = false;
-                }
-            } else if (!press && scancode == repeat_sc) {
-                repeat_sc = 0;
+        if (press) {
+            // Key press event: fire immediately and arm repeat.
+            // With no keymap page (Ctrl held) queue the key with no character
+            // so shortcuts and Ctrl+digit aliases still reach the handlers.
+            unsigned resolved_scancode = resolve_key_alias(scancode, keymod);
+            char ch = (keymap_page && scancode < 256) ? keymap_page[scancode] : '\0';
+            queue_keypress(resolved_scancode, ch, keymod);
+            if (!is_modifier(scancode)) {
+                repeat_sc = resolved_scancode;
+                repeat_char = ch;
+                repeat_mod = keymod;
+                repeat_down_time = p8_clock();
+                repeat_first = false;
             }
+        } else if (scancode == repeat_sc) {
+            repeat_sc = 0;
         }
     }
     // Software key repeat: re-fire queue_keypress while a key is held
