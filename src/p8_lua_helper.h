@@ -205,8 +205,9 @@ static inline void draw_hline(int x0, int y, int x1, int col, int fillp)
 
         if (y < cy0 || y >= cy1 || y < 0 || y >= P8_HEIGHT) return;
 
+        // Clip rect right edge is exclusive
         if (x0 < cx0) x0 = cx0;
-        if (x1 > cx1) x1 = cx1;
+        if (x1 > cx1 - 1) x1 = cx1 - 1;
         if (x0 < 0) x0 = 0;
         if (x1 > P8_WIDTH - 1) x1 = P8_WIDTH - 1;
 
@@ -365,10 +366,11 @@ static inline void draw_rectfill(int x0, int y0, int x1, int y1, int col, int fi
         int cx0, cy0, cx1, cy1;
         clip_get(&cx0, &cy0, &cx1, &cy1);
 
+        // Clip rect right/bottom edges are exclusive
         if (x0 < cx0) x0 = cx0;
         if (y0 < cy0) y0 = cy0;
-        if (x1 > cx1) x1 = cx1;
-        if (y1 > cy1) y1 = cy1;
+        if (x1 > cx1 - 1) x1 = cx1 - 1;
+        if (y1 > cy1 - 1) y1 = cy1 - 1;
         if (x0 < 0) x0 = 0;
         if (y0 < 0) y0 = 0;
         if (x1 > P8_WIDTH - 1) x1 = P8_WIDTH - 1;
