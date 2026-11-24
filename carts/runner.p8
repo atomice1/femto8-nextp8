@@ -23,6 +23,7 @@ function new_game()
   py=0
   speed=startspeed
   score=0
+  beathi=false
 end
 
 function _init()
