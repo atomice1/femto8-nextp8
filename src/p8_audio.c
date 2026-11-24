@@ -325,7 +325,7 @@ void audio_sound(int32_t index, int32_t channel, uint32_t start, uint32_t length
         if (channel >= 0 && channel < CHANNEL_COUNT)
             m_channels[channel].sound_mode = SOUNDMODE_NONE;
     }
-    else if (index >= 0 && index <= SOUND_COUNT)
+    else if (index >= 0 && index < SOUND_COUNT)
     {
         uint8_t speed = m_memory[MEMORY_SFX + 68 * index + 64 + 1];
         int sample_per_tick = (SAMPLE_RATE / 128) * (speed + 1);
@@ -604,7 +604,7 @@ void update_sound_queue()
                     }
                 }
             }
-            if (sound->channel >= 0 && sound->channel < CHANNEL_COUNT && sound->index >= 0 && sound->index <= SOUND_COUNT)
+            if (sound->channel >= 0 && sound->channel < CHANNEL_COUNT && sound->index >= 0 && sound->index < SOUND_COUNT)
             {
                 soundstate_t *channel = &m_channels[sound->channel];
                 uint8_t speed = m_memory[MEMORY_SFX + 68 * sound->index + 64 + 1];
