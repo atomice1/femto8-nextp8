@@ -217,18 +217,11 @@ static void music_handle_keypress(int scancode, int keypress, int keymod)
                 music_copy_mask = 0;
                 for (int c = music_sel_col_start; c < music_sel_col_end; c++)
                     music_copy_mask |= (1u << c);
-                /* Copy only the selected columns for each pattern */
-                for (int i = 0; i < music_copy_len; i++) {
-                    int pat = lo + i;
-                    uint8_t *dst = &music_copy_buf[i * MUSIC_ENTRY_BYTES];
-                    const uint8_t *src = &m_cart_memory[MEMORY_MUSIC + pat * MUSIC_ENTRY_BYTES];
-                    /* Copy bytes based on mask */
-                    if (music_copy_mask & (1u << 0)) dst[0] = src[0];  /* flags (b0) */
-                    if (music_copy_mask & (1u << 1)) dst[1] = src[1];  /* ch0 */
-                    if (music_copy_mask & (1u << 2)) dst[2] = src[2];  /* ch1 */
-                    if (music_copy_mask & (1u << 3)) dst[3] = src[3];  /* ch2 */
-                    if (music_copy_mask & (1u << 4)) dst[4] = src[4];  /* ch3 */
-                }
+                /* Copy whole patterns; the mask selects what paste applies */
+                memcpy(music_copy_buf,
+                       &m_cart_memory[MEMORY_MUSIC + lo * MUSIC_ENTRY_BYTES],
+                       (size_t)music_copy_len * MUSIC_ENTRY_BYTES);
+                music_copy_valid = true;
             } else {
                 /* Single pattern copy */
                 memcpy(music_copy_buf,
@@ -245,12 +238,17 @@ static void music_handle_keypress(int scancode, int keypress, int keymod)
             for (int i = 0; i < music_copy_len && music_cursor + i < MUSIC_COUNT; i++) {
                 uint8_t *dst = &m_cart_memory[MEMORY_MUSIC + (music_cursor + i) * MUSIC_ENTRY_BYTES];
                 const uint8_t *src = &music_copy_buf[i * MUSIC_ENTRY_BYTES];
-                /* Paste only the columns that were copied (based on mask) */
-                if (music_copy_mask & (1u << 0)) dst[0] = src[0];  /* flags (b0) */
-                if (music_copy_mask & (1u << 1)) dst[1] = src[1];  /* ch0 */
-                if (music_copy_mask & (1u << 2)) dst[2] = src[2];  /* ch1 */
-                if (music_copy_mask & (1u << 3)) dst[3] = src[3];  /* ch2 */
-                if (music_copy_mask & (1u << 4)) dst[4] = src[4];  /* ch3 */
+                /* Paste only the columns that were copied (based on mask).
+                 * Column 0 is the flags, stored in bit 7 of each byte;
+                 * column 1+b is channel b's SFX, in bits 0-6 of byte b. */
+                for (int b = 0; b < MUSIC_ENTRY_BYTES; b++) {
+                    uint8_t v = dst[b];
+                    if (music_copy_mask & (1u << 0))
+                        v = (v & 0x7F) | (src[b] & 0x80);
+                    if (music_copy_mask & (1u << (b + 1)))
+                        v = (v & 0x80) | (src[b] & 0x7F);
+                    dst[b] = v;
+                }
             }
             /* Move cursor to end of pasted region */
             int end = music_cursor + music_copy_len;
