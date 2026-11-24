@@ -633,8 +633,8 @@ static void sprite_handle_keypress(int scancode, int keypress, int keymod)
     if (keypress == '1' && sel_color > 0)  sel_color--;
     if (keypress == '2' && sel_color < 15) sel_color++;
 
-    /* Flag toggle: digit keys '0'-'7' */
-    if (keypress >= '0' && keypress <= '7')
+    /* Flag toggle: digit keys '0'-'7' ('1'/'2' are reserved for colour) */
+    if (keypress >= '0' && keypress <= '7' && keypress != '1' && keypress != '2')
         toggle_flag(sel_sprite, keypress - '0');
 
     /* Q/W: previous / next sprite */
