@@ -625,7 +625,7 @@ static uint8_t high_color_resolve(uint8_t hc_mode, uint8_t pix_index, int sx, in
         // 5-bitplane mode: requires 0x5f2c == 1 (horizontal stretch).
         // If the corresponding pixel in the hidden right half (sx+64) is
         // non-zero, use secondary palette.
-        int hidden_offset = (m_memory[MEMORY_SCREEN_PHYS] << 8) + ((sx + 64) >> 1) + sy * 64;
+        int hidden_offset = MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000) + ((sx + 64) >> 1) + sy * 64;
         uint8_t hidden_val = m_memory[hidden_offset];
         uint8_t hidden_pix = IS_EVEN(sx + 64) ? (hidden_val & 0xF) : (hidden_val >> 4);
         if (hidden_pix != 0)
@@ -942,7 +942,7 @@ void p8_render()
         // wait for previous flip to complete
     }
     int vback = 1 - vfrontreq;
-    uint8_t *screen_mem = &m_memory[(m_memory[MEMORY_SCREEN_PHYS] << 8)];
+    uint8_t *screen_mem = &m_memory[MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000)];
     uint8_t *pal = &m_memory[MEMORY_PALETTES + PALTYPE_SCREEN * 16];
     memcpy((uint8_t *)_PALETTE_BASE, pal, _PALETTE_SIZE);
     memcpy((uint8_t *)_BACK_BUFFER_BASE, screen_mem, _FRAME_BUFFER_SIZE);
