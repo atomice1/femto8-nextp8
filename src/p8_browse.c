@@ -61,8 +61,9 @@ static bool preview_loaded = false;
 static p8_clock_t preview_highlight_time;
 static bool preview_showing = false;
 static p8_clock_t preview_last_button_time;
-static char preview_title_lines[2][128];
-static char preview_author_lines[2][128];
+/* wrap_text() lays lines out with a stride of max_chars_per_line + 1 */
+static char preview_title_lines[2][PREVIEW_CHARS_PER_LINE + 1];
+static char preview_author_lines[2][PREVIEW_CHARS_PER_LINE + 1];
 
 static bool callout_showing = false;
 static char *filename_mem = NULL;
