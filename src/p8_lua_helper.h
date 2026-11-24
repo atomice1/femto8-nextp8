@@ -534,7 +534,10 @@ static inline void draw_scaled_sprite(int sx, int sy, int sw, int sh, int dx, in
             // Optimized version for common case: no fillp, no rw mask, fully on screen
             int base_sprite_offset = gfx_addr_remap(MEMORY_SPRITES);
             int base_screen_offset = gfx_addr_remap(MEMORY_SCREEN);
-            if (dw > sw && dh > sh) {
+            // The upscaling loop doesn't bounds-check source pixels, so only
+            // use it when the whole source rectangle is inside the sprite sheet.
+            if (dw > sw && dh > sh && sw > 0 && sh > 0 &&
+                sx >= 0 && sy >= 0 && sx + sw <= P8_WIDTH && sy + sh <= P8_HEIGHT) {
                 int sy0 = 0;
                 for (int y = 0; y < dh;)
                 {
