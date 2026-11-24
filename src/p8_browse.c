@@ -219,7 +219,7 @@ static inline void screen_pixel(int x, int y, int col)
 {
     if (x < overlay_clip_x0 || y < overlay_clip_y0 || x >= overlay_clip_x1 || y >= overlay_clip_y1)
         return;
-    uint8_t *dest = m_memory + (m_memory[MEMORY_SCREEN_PHYS] << 8) + (x >> 1) + y * 64;
+    uint8_t *dest = m_memory + MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000) + (x >> 1) + y * 64;
     if (x & 1)
         *dest = ((col & 0xF) << 4) | (*dest & 0x0F);
     else
@@ -245,7 +245,7 @@ static void draw_preview_label(const p8_dialog_t *dialog, void *user_data, int x
     int draw_w = width < PREVIEW_LABEL_DISPLAY_SIZE ? width : PREVIEW_LABEL_DISPLAY_SIZE;
     int draw_h = height < PREVIEW_LABEL_DISPLAY_SIZE ? height : PREVIEW_LABEL_DISPLAY_SIZE;
     int ox = x + (width - draw_w) / 2;
-    memset(m_memory + (m_memory[MEMORY_SCREEN_PHYS] << 8), 0, MEMORY_SCREEN_SIZE);
+    memset(m_memory + MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000), 0, MEMORY_SCREEN_SIZE);
     for (int dy = 0; dy < draw_h; dy++) {
         for (int dx = 0; dx < draw_w; dx++) {
             int px = ox + dx;
@@ -463,7 +463,7 @@ static void browse_init(void)
 static void browse_show(void)
 {
     /* Save current screen memory before showing browse */
-    memcpy(saved_main_screen, m_memory + (m_memory[MEMORY_SCREEN_PHYS] << 8), MEMORY_SCREEN_SIZE);
+    memcpy(saved_main_screen, m_memory + MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000), MEMORY_SCREEN_SIZE);
 
     /* Relist directory if current_cart_dir changed since last show/hide, or first time */
     bool changed = strcmp(m_current_cart_dir, last_browse_cart_dir) != 0;
@@ -498,7 +498,7 @@ static void browse_hide(void)
     strtcpy(last_browse_cart_dir, m_current_cart_dir, sizeof(last_browse_cart_dir));
 
     /* Restore saved screen memory */
-    memcpy(m_memory + (m_memory[MEMORY_SCREEN_PHYS] << 8), saved_main_screen, MEMORY_SCREEN_SIZE);
+    memcpy(m_memory + MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000), saved_main_screen, MEMORY_SCREEN_SIZE);
 
     reset_color();
 }
