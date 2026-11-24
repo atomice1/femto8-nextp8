@@ -1078,7 +1078,7 @@ static void sfx_handle_keypress(int scancode, int keypress, int keymod)
                 int start = (keymod & KMOD_SHIFT) ? sfx_note_cursor : 0;
                 /* Sync SFX data from m_cart_memory to m_memory before playback */
                 memcpy(m_memory + MEMORY_SFX, m_cart_memory + MEMORY_SFX, MEMORY_SFX_SIZE);
-                audio_sound(sfx_detail, -1, start, SFX_NOTES - start);
+                audio_sound(sfx_detail, -1, start, 0); /* 0 = no limit, so loops keep looping */
             }
 #endif
         }
