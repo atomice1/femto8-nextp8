@@ -182,7 +182,7 @@ function _draw()
   end
   if drawall then
     draw_segments(lasttail, #tailx)
-    xlasttail=tail
+    lasttail=tail
 		  lasthead=#tailx
 		  drawall=false
  	end
