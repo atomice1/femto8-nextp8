@@ -221,7 +221,8 @@ bool p8_preview_load(const char *path, p8_preview_info_t *info_out)
     long file_size = ftell(f);
     rewind(f);
 
-    if (file_size <= 0 || file_size > 128 * 1024) {
+    // m_file_buffer is FILE_BUFFER_SIZE bytes and needs room for a NUL
+    if (file_size <= 0 || file_size >= FILE_BUFFER_SIZE) {
         fclose(f);
         p8_show_io_icon(false);
         return false;
