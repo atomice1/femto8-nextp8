@@ -161,7 +161,8 @@ static bool wifi_wait_for_connected_internal(const char *ssid, const char *passw
         p8_dialog_draw(&waiting_dialog);
         p8_flip();
 
-        if (!called_wifi_connect) {
+        /* With no SSID, just wait for the ESP to (re)join its saved AP */
+        if (!called_wifi_connect && ssid) {
             int result = wifi_connect(ssid, password, NULL);
             called_wifi_connect = true;
             if (result != 0)

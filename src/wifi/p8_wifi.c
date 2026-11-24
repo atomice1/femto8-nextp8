@@ -170,6 +170,11 @@ int wifi_connect(const char *ssid, const char *password, const char *bssid)
     char ssid_esc[WIFI_MAX_SSID_LEN * 2 + 1];
     char password_esc[WIFI_MAX_PASSWORD_LEN * 2 + 1];
 
+    if (!ssid) {
+        errno = EINVAL;
+        return -1;
+    }
+
     if (_esp_init() < 0) {
         return -1;
     }
