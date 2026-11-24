@@ -365,8 +365,13 @@ static void music_handle_keypress(int scancode, int keypress, int keymod)
 #ifdef ENABLE_AUDIO
                 if (audio_stat(54) == music_cursor)
                     audio_music(-1, 0, 0); /* stop */
-                else
+                else {
+                    /* The audio engine plays from runtime memory, so copy the
+                     * edited patterns and SFX in first (as the SFX editor does). */
+                    memcpy(m_memory + MEMORY_MUSIC, m_cart_memory + MEMORY_MUSIC, MEMORY_MUSIC_SIZE);
+                    memcpy(m_memory + MEMORY_SFX, m_cart_memory + MEMORY_SFX, MEMORY_SFX_SIZE);
                     audio_music(music_cursor, 0, 0); /* play */
+                }
 #endif
             }
             if (music_col == 0) {
