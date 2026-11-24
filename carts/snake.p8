@@ -10,17 +10,18 @@ cartdata("snake")
 hiscore=dget(0)
 
 function move_food()
+  -- 2x2 food inside the border rect(0,8,127,127)
   local rx=2+rnd(123)
   local ry=10+rnd(115)
-  for x=rx,128 do
-    for y=ry,128 do
+  for x=rx,125 do
+    for y=ry,125 do
       if pget(x,y)==0 and pget(x+1,y)==0 and pget(x,y+1)==0 and pget(x+1,y+1)==0 then
         foodx=x
         foody=y
         return
       end
     end
-    for y=0,ry do
+    for y=9,ry do
       if pget(x,y)==0 and pget(x+1,y)==0 and pget(x,y+1)==0 and pget(x+1,y+1)==0 then
         foodx=x
         foody=y
@@ -28,15 +29,15 @@ function move_food()
       end
     end
   end
-  for x=0,rx do
-    for y=ry,128 do
+  for x=1,rx do
+    for y=ry,125 do
       if pget(x,y)==0 and pget(x+1,y)==0 and pget(x,y+1)==0 and pget(x+1,y+1)==0 then
         foodx=x
         foody=y
         return
       end
     end
-    for y=0,ry do
+    for y=9,ry do
       if pget(x,y)==0 and pget(x+1,y)==0 and pget(x,y+1)==0 and pget(x+1,y+1)==0 then
         foodx=x
         foody=y
