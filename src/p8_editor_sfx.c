@@ -70,6 +70,7 @@ static bool sfx_undo_pushed_this_key = false;
 static int  sfx_vol_cursor   = 5;  /* selected volume (0-7) for instrument strip */
 static int  sfx_custom       = 0;  /* 1 = custom instrument mode, 0 = built-in */
 static int  sfx_drag_loop    = -1; /* -1=none, 0=start,1=end while dragging */
+static bool sfx_pcm_undo_pushed = false; /* undo snapshot taken for this PCM drag */
 
 /* Scale snapping (12-bit mask: bit i = semitone i is in scale, C=0 .. B=11) */
 /* Default to a 7-note major scale so scale editor shows 7 notes by default. */
@@ -1421,6 +1422,8 @@ static void sfx_handle_mouse_buttons(int mx, int my, int buttons, int buttonsp, 
         /* ── PCM editor ────────────────────────────────────────── */
         if (sfx_is_instrument(sfx_detail)) {
             /* PCM draw: LMB drag over waveform area sets sample values */
+            if (!lmb_held || lmb_pressed)
+                sfx_pcm_undo_pushed = false;  /* new press: new snapshot */
             if (lmb_held) {
                 int area_y0 = cy + GLYPH_HEIGHT + 1;
                 int area_y1 = cy + h - GLYPH_HEIGHT - 1;
@@ -1435,7 +1438,11 @@ static void sfx_handle_mouse_buttons(int mx, int my, int buttons, int buttonsp, 
                 if (mx >= left && mx < left + total_w && my >= area_y0 && my < area_y0 + area_h) {
                     int sample_idx = (mx - left) / sample_w;
                     if (sample_idx >= 0 && sample_idx < 64) {
-                        sfx_undo_maybe_push();
+                        /* One undo snapshot per press, not per frame */
+                        if (!sfx_pcm_undo_pushed) {
+                            sfx_undo_maybe_push();
+                            sfx_pcm_undo_pushed = true;
+                        }
                         /* Exact inverse of draw_pcm_mode mapping:
                          * draw used: bar_y = mid_y - (sample * pcm_h) / 256
                          * so sample = (mid_y - my) * 256 / pcm_h
