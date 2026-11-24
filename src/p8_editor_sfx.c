@@ -1687,7 +1687,7 @@ static bool sfx_handle_buttons(int button_mask, int buttonsp_mask)
         } else if (sfx_hdr_editing) {
             sfx_hdr_editing = false;
             return true;
-        } else if (sfx_sel_anchor == -1) {
+        } else if (sfx_sel_anchor != -1) {
             sfx_sel_anchor = -1;
             sfx_sel_start = -1;
             sfx_sel_end = -1;
