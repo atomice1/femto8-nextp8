@@ -334,20 +334,28 @@ static void join_lines(char **out_script)
     }
 
     char *p;
+    char *end;
     if (!*out_script) {
         char *script = malloc(total_length);
         if (!script)
             return;
         *out_script = script;
         p = script;
+        end = script + total_length - 1;
     } else {
+        /* Existing buffers (m_lua_script) are LUA_SCRIPT_SIZE bytes. */
         p = *out_script;
+        end = p + LUA_SCRIPT_SIZE - 1;
+        if (total_length > LUA_SCRIPT_SIZE)
+            fprintf(stderr, "code editor: script exceeds %d bytes, truncating\n", LUA_SCRIPT_SIZE - 1);
     }
 
-    for (int i = 0; i < line_count; i++) {
-        memcpy(p, lines[i], line_lengths[i]);
-        p += line_lengths[i];
-        *p++ = '\n';
+    for (int i = 0; i < line_count && p < end; i++) {
+        int len = MIN(line_lengths[i], (int)(end - p));
+        memcpy(p, lines[i], len);
+        p += len;
+        if (p < end)
+            *p++ = '\n';
     }
     *p = '\0';
 }
