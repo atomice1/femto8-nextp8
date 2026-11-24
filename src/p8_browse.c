@@ -70,7 +70,8 @@ static char *filename_mem_ptr = NULL;
 static char *filename_mem_end = NULL;
 
 struct dir_entry {
-    char *file_name;
+    char *file_name;     /* points into filename_mem */
+    size_t name_offset;  /* offset of file_name within filename_mem */
     bool is_dir;
 };
 
@@ -118,7 +119,11 @@ static void append_dir_entry(const char *file_name, bool is_dir)
         filename_mem_ptr = new_filename_mem + offset;
         filename_mem_end = new_filename_mem + new_size;
         filename_mem = new_filename_mem;
+        /* The block may have moved: re-point the existing entries. */
+        for (int i = 0; i < nitems; i++)
+            dir_contents[i].file_name = filename_mem + dir_contents[i].name_offset;
     }
+    dir_entry->name_offset = filename_mem_ptr - filename_mem;
     dir_entry->file_name = filename_mem_ptr;
     memcpy(dir_entry->file_name, file_name, name_len + 1);
     filename_mem_ptr += name_len + 1;
