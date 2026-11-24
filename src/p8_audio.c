@@ -320,7 +320,8 @@ void audio_sound(int32_t index, int32_t channel, uint32_t start, uint32_t length
     sound_command.sound.index = index;
     sound_command.sound.channel = channel;
     sound_command.sound.start = start;
-    sound_command.sound.end = start + length;
+    /* Length 0 means no limit: play to the end of the SFX */
+    sound_command.sound.end = length ? start + length : 32;
 
     if (index == -1)
     {
@@ -359,7 +360,7 @@ void audio_sound(int32_t index, int32_t channel, uint32_t start, uint32_t length
             state->sound_mode = SOUNDMODE_SOUND;
             state->sound_index = index;
             state->sample = start;
-            state->end = start + length;
+            state->end = sound_command.sound.end;
             state->position = start * sample_per_tick;
         }
     }
