@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "p8_editor.h"
 #include "p8_editor_undo.h"
 #include "p8_emu.h"   /* m_cart_memory */
 
@@ -80,6 +81,8 @@ void p8_editor_undo_push(p8_editor_undo_ctx_t *ctx)
     push_to(ctx->undo_stack, &ctx->undo_depth,
             m_cart_memory + ctx->addr, ctx->size);
     free_stack(ctx->redo_stack, &ctx->redo_depth);
+    /* Callers push a snapshot immediately before modifying the cart. */
+    p8_editor_mark_modified();
 }
 
 bool p8_editor_undo_do_undo(p8_editor_undo_ctx_t *ctx)
@@ -93,6 +96,7 @@ bool p8_editor_undo_do_undo(p8_editor_undo_ctx_t *ctx)
     ctx->undo_stack[ctx->undo_depth] = NULL;
     memcpy(m_cart_memory + ctx->addr, snap, (size_t)ctx->size);
     free(snap);
+    p8_editor_mark_modified();
     return true;
 }
 
@@ -107,6 +111,7 @@ bool p8_editor_undo_do_redo(p8_editor_undo_ctx_t *ctx)
     ctx->redo_stack[ctx->redo_depth] = NULL;
     memcpy(m_cart_memory + ctx->addr, snap, (size_t)ctx->size);
     free(snap);
+    p8_editor_mark_modified();
     return true;
 }
 

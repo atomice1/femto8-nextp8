@@ -205,6 +205,7 @@ static void sprite_paint_pixel(int px, int py, int color)
 static void toggle_flag(int sprite_idx, int flag)
 {
     m_cart_memory[MEMORY_SPRITEFLAGS + sprite_idx] ^= (uint8_t)(1u << flag);
+    p8_editor_mark_modified();
 }
 
 /* Flood-fill the 8x8 sprite at the current pixel cursor position */
