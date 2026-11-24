@@ -309,7 +309,9 @@ void audio_sound(int32_t index, int32_t channel, uint32_t start, uint32_t length
     MMIO_WRITE(_P8AUDIO_HWFX41, *(uint8_t *)(m_memory + 0x5f41));
     MMIO_WRITE(_P8AUDIO_HWFX42, *(uint8_t *)(m_memory + 0x5f42));
     MMIO_WRITE(_P8AUDIO_HWFX43, *(uint8_t *)(m_memory + 0x5f43));
-    MMIO_WRITE(_P8AUDIO_SFX_LEN, length & 0x3f);
+    /* The core stores 6 bits: saturate rather than wrap (64 would mean no
+     * limit, 65 one note). Non-looping SFX end at note 32 anyway. */
+    MMIO_WRITE(_P8AUDIO_SFX_LEN, length > 63 ? 63 : length);
     /* Bit 15 is the trigger bit; without it the RTL ignores the write. */
     MMIO_WRITE(_P8AUDIO_SFX_CMD, 0x8000 | (index & 0x3f) | ((channel & 0x7) << 12) | ((start & 0x3f) << 6));
 #else
