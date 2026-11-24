@@ -176,7 +176,7 @@ centered on the current sprite.
 | H / V / R | Flip H / Flip V / Rotate CW |
 | P / F / S / L | Select tool: pencil/fill/select/line |
 | 1 / 2 | Previous / next draw color |
-| 0-7 | Toggle sprite flags |
+| Shift+0 - Shift+7 | Toggle sprite flags 0-7 |
 | Q / W | Previous / next sprite |
 | Tab | Toggle between sheet/edit modes |
 | Escape | Clear selection, or exit edit mode |

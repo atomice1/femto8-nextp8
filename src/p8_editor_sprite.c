@@ -633,9 +633,14 @@ static void sprite_handle_keypress(int scancode, int keypress, int keymod)
     if (keypress == '1' && sel_color > 0)  sel_color--;
     if (keypress == '2' && sel_color < 15) sel_color++;
 
-    /* Flag toggle: digit keys '0'-'7' ('1'/'2' are reserved for colour) */
-    if (keypress >= '0' && keypress <= '7' && keypress != '1' && keypress != '2')
-        toggle_flag(sel_sprite, keypress - '0');
+    /* Flag toggle: Shift+0 .. Shift+7 (matched by scancode, since the
+     * shifted keypress is a symbol such as ')' or '!') */
+    if ((keymod & KMOD_SHIFT) && !(keymod & KMOD_CTRL)) {
+        if (scancode == SCANCODE_0)
+            toggle_flag(sel_sprite, 0);
+        else if (scancode >= SCANCODE_1 && scancode <= SCANCODE_7)
+            toggle_flag(sel_sprite, scancode - SCANCODE_1 + 1);
+    }
 
     /* Q/W: previous / next sprite */
     if (scancode == SCANCODE_Q && sel_sprite > 0)   { sel_sprite--; sprite_ensure_visible(); }
