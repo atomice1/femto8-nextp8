@@ -50,8 +50,9 @@ function next_level()
   brickc={}
   for i=1,nbrickc do
     c=flr(rnd(13))+1
+    -- brick sprites are 1-13: wrap around rather than run past them
     while count(bspr[batc+1], c)>0 or count(bspr[ballc+1], c)>0 or count(brickc, c)>0 do
-      c+=1
+      c=c%13+1
     end
     add(brickc, c)
   end
