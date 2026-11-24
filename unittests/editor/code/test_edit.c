@@ -677,3 +677,18 @@ void test_random(void **state)
         }
     }
 }
+
+/* Test: Tab/Shift+Tab move the cursor by exactly the indent width */
+void test_tab_cursor(void **state)
+{
+    split_lines("Hello\n");
+    move_cursor_to(0, 2);
+
+    code_handle_keypress(SCANCODE_TAB, 0, 0);
+    assert_line_equal(0, " Hello");
+    assert_int_equal(cursor_col, 3);
+
+    code_handle_keypress(SCANCODE_TAB, 0, KMOD_SHIFT);
+    assert_line_equal(0, "Hello");
+    assert_int_equal(cursor_col, 2);
+}

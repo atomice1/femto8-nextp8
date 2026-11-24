@@ -1216,21 +1216,10 @@ static bool indent_lines(bool unindent)
             delete_text_single_line(l, 0, 1);
         }
     }
-    if (!unindent) {
-        if (has_selection()) select_start_col = MIN(select_start_col + 1, line_lengths[sl]);
-        if (has_selection()) select_end_col   = MIN(select_end_col   + 1, line_lengths[el]);
-        assert_selection_valid();
-        cursor_col = MIN(cursor_col + 1, line_lengths[cursor_line]);
-        assert(cursor_line < line_count);
-        assert(cursor_col <= line_lengths[cursor_line]);
-    } else {
-        if (select_start_col > 0) select_start_col--;
-        if (select_end_col   > 0) select_end_col--;
-        assert_selection_valid();
-        if (cursor_col > line_lengths[cursor_line]) cursor_col = line_lengths[cursor_line];
-        assert(cursor_line < line_count);
-        assert(cursor_col <= line_lengths[cursor_line]);
-    }
+    /* insert/delete_text_single_line already shifted the cursor and
+     * selection columns on each affected line. */
+    assert_selection_valid();
+    assert_cursor_valid();
     return true;
 }
 
