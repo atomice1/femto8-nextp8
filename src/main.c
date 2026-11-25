@@ -23,9 +23,8 @@
 #define HW_API_VERSION 0
 #define API_VERSION    0
 #define MAJOR_VERSION  0
-#define MINOR_VERSION  1
+#define MINOR_VERSION  9
 #define PATCH_VERSION  0
-#define DEV_BUILD      1
 
 const uint32_t nextp8_version   = _MAKE_VERSION(API_VERSION, MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION);
 const uint32_t nextp8_timestamp = _TIMESTAMP;
