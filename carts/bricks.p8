@@ -28,6 +28,8 @@ ballr=2
 ballsp=3
 ballmaxsp=5
 
+hitmargin=8
+
 function next_life()
   batx=64-batw/2
   baty=110
@@ -50,7 +52,6 @@ function next_level()
   brickc={}
   for i=1,nbrickc do
     c=flr(rnd(13))+1
-    -- brick sprites are 1-13: wrap around rather than run past them
     while count(bspr[batc+1], c)>0 or count(bspr[ballc+1], c)>0 or count(brickc, c)>0 do
       c=c%13+1
     end
@@ -73,6 +74,11 @@ function next_level()
     end
     add(bricks, r)
   end
+  nbricks=bricksv*bricksh
+  debrisv={}
+  debrish={}
+  dirtycells={}
+  fullredraw=true
 
   next_life()
 end
@@ -91,55 +97,107 @@ function _init()
   new_game()
 end
 
-function _draw()
-  cls(0)
+function scorestr(n)
+  if n>0 then
+    return tostr(n).."00"
+  end
+  return "0"
+end
 
-  for v=1,bricksv do
-    y=(v-1)*brickh+brickstop
-    for h=1,bricksh do
-      x=(h-1)*brickw
-      if bricks[v][h] > 0 then
-        spr(bricks[v][h], x, y)
-      elseif bricks[v][h] < 0 then
-        spr(23-bricks[v][h], x, y)
-      end
+function redraw(x0,y0,x1,y1)
+  clip(x0,y0,x1-x0+1,y1-y0+1)
+  rectfill(x0,y0,x1,y1,0)
+  local v0=max(1-flr((brickstop+7-y0)/brickh),1)
+  local v1=min(flr((y1-brickstop)/brickh)+1,bricksv)
+  local h0=max(flr(x0/brickw)+1,1)
+  local h1=min(flr(x1/brickw)+1,bricksh)
+  for v=v0,v1 do
+    draw_row(v,h0,h1)
+  end
+  clip()
+  if y0<7 then topdirty=true end
+  if y1>=baty and y0<baty+8 then batdirty=true end
+end
+
+function draw_row(v,h0,h1)
+  local row,y=bricks[v],(v-1)*brickh+brickstop
+  for h=h0,h1 do
+    local b=row[h]
+    if b>0 then
+      spr(b,(h-1)*brickw,y)
+    elseif b<0 then
+      spr(23-b,(h-1)*brickw,y)
     end
   end
-  
-  spr(32+batc*3,batx,baty)
-  for x=batx+8,batx+batw-16,8 do
-    spr(33+batc*3,x,baty)
-  end
-  spr(34+batc*3,batx+batw-8,baty)
-  
-  spr(16+ballc,ballx-4,bally-4)
+end
 
-  for i=1,lives do
-    spr(16+ballc,44+i*8,-1)
+function _draw()
+  local bx,by=flr(ballx)-4,flr(bally)-4
+  if fullredraw then
+    fullredraw=false
+    cls(0)
+    for v=1,bricksv do
+      draw_row(v,1,bricksh)
+    end
+    topdirty=true
+    batdirty=true
+    dirtycells={}
+  else
+    if bx!=lastbx or by!=lastby then
+      redraw(lastbx,lastby,lastbx+7,lastby+7)
+    end
+    for k in pairs(dirtycells) do
+      local x,y=(k%32-1)*brickw,(k\32-1)*brickh+brickstop
+      redraw(x,y,x+7,y+7)
+      dirtycells[k]=nil
+    end
+  end
+  lastbx,lastby=bx,by
+
+  local fbatx=flr(batx)
+  if batdirty or fbatx!=lastbatx then
+    batdirty=false
+    if lastbatx then
+      rectfill(lastbatx,baty,lastbatx+batw-1,baty+7,0)
+    end
+    lastbatx=fbatx
+    local s=32+batc*3
+    spr(s,batx,baty)
+    for x=batx+8,batx+batw-16,8 do
+      spr(s+1,x,baty)
+    end
+    spr(s+2,batx+batw-8,baty)
+  end
+
+  spr(16+ballc,bx,by)
+
+  if topdirty or by<7 or score!=lastscore or hiscore!=lasthiscore or lives!=lastlives or beathi!=lastbeathi then
+    topdirty=false
+    lastlives=lives
+    lastbeathi=beathi
+    rectfill(0,0,127,6,0)
+    if by<7 then
+      spr(16+ballc,bx,by)
+    end
+    for i=1,lives do
+      spr(16+ballc,44+i*8,-1)
+    end
+    if score!=lastscore then
+      lastscore=score
+      scoretxt=scorestr(score)
+    end
+    print(scoretxt, 0, 0, 7)
+    if hiscore!=lasthiscore then
+      lasthiscore=hiscore
+      hiscoretxt=scorestr(hiscore)
+      hiscorex=128-#hiscoretxt*4
+    end
+    print(hiscoretxt, hiscorex, 0, beathi and 10 or 7)
   end
 
   if state==0 then
     print("press 🅾️ to start", 32, 50, 7)
   end
-
-  if score>0 then
-    s=tostr(score).."00"
-  else
-    s="0"
-  end
-  print(s, 0, 0, 7)
-  local col
-  if beathi then
-    col=10
-  else
-    col=7
-  end
-  if hiscore>0 then
-    s=tostr(hiscore).."00"
-  else
-    s="0"
-  end
-  print(s, 128-#s*4, 0, col)
 end
 
 function collide(x, y, w, h)
@@ -162,6 +220,56 @@ function collide(x, y, w, h)
   else
     return false
   end  
+end
+
+function update_bricks()
+  local debrisv,debrish,n=debrisv,debrish,#debrisv
+  if n>0 then
+    local dirtycells=dirtycells
+    local i=1
+    while i<=n do
+      local v,h=debrisv[i],debrish[i]
+      local row=bricks[v]
+      dirtycells[v*32+h]=true
+      if row[h]==-5 then
+        row[h]=0
+        debrisv[i],debrish[i]=debrisv[n],debrish[n]
+        debrisv[n],debrish[n]=nil,nil
+        n-=1
+      else
+        row[h]-=1
+        i+=1
+      end
+    end
+  end
+
+  local r=ballr+hitmargin
+  local v0=max(flr((bally-r-brickstop)/brickh)+1,1)
+  local v1=min(flr((bally+r-brickstop)/brickh)+1,bricksv)
+  if v0>v1 then return end
+  local h0=max(flr((ballx-r)/brickw)+1,1)
+  local h1=min(flr((ballx+r)/brickw)+1,bricksh)
+  for v=v0,v1 do
+    local row,bricky=bricks[v],(v-1)*brickh+brickstop
+    for h=h0,h1 do
+      if row[h]>0 and collide((h-1)*brickw, bricky, brickw, brickh) then
+        sfx(3)
+        row[h] = -1
+        n+=1
+        debrisv[n],debrish[n]=v,h
+        nbricks-=1
+        dirtycells[v*32+h]=true
+        score += level
+        if score>hiscore then
+          hiscore=score
+          if not beathi then
+            sfx(1)
+            beathi=true
+          end
+        end
+      end
+    end
+  end
 end
 
 function _update()
@@ -196,7 +304,7 @@ function _update()
       ballx += balldx / sp
       bally += balldy / sp
 
-      if collide(batx, baty, batw, bath) then
+      if bally+ballr>baty and bally-ballr<baty+bath and collide(batx, baty, batw, bath) then
         sfx(0)
         if batdx != 0 and sp < ballmaxsp then
           balldx += 0.002 * batdx
@@ -205,45 +313,20 @@ function _update()
         end
       end
 
-      any_bricks=false
-      for v=1,bricksv do
-        bricky=(v-1)*brickh+brickstop
-        for h=1,bricksh do
-          brickx=(h-1)*brickw
-          if bricks[v][h] > 0 then
-            any_bricks=true
-            if collide(brickx, bricky, brickw, brickh) then
-              sfx(3)
-              bricks[v][h] = -1
-              score += level
-              if score>hiscore then
-                hiscore=score
-                if not beathi then
-                  sfx(1)
-                  beathi=true
-                end
-              end
-            end
-          elseif bricks[v][h] < 0 then
-            if bricks[v][h] == -5 then
-              bricks[v][h] = 0
-            else
-              bricks[v][h] -= 1
-            end
-          end
-        end
-      end
+      local any_bricks=nbricks>0
+      update_bricks()
 
-      collide(-128, 0, 128, 128)
-      collide(0, -128, 128, 128)
-      collide(128, 0, 128, 128)
-      if collide(0, 128, 128, 128) then
+      if ballx<ballr then collide(-128, 0, 128, 128) end
+      if bally<ballr then collide(0, -128, 128, 128) end
+      if ballx+ballr>128 then collide(128, 0, 128, 128) end
+      if bally+ballr>128 and collide(0, 128, 128, 128) then
         sfx(2)
         lives=lives-1
         if lives==0 then
           ballx=-128
           bally=-128
           state=0
+          fullredraw=true
           if beathi then
             dset(0, score)
           end
@@ -260,7 +343,6 @@ function _update()
     end
   end
 end
-
 __gfx__
 00000000eeeeeee86666666c7777777b7777777aaaaaaaa9fffffffe6666666dccccccc1eeeeeee2bbbbbbb39999999466666665777777760000000000000000
 00000000e88888846cccccc17bbbbbb37aaaaaa9a9999994feeeeee26dddddd2c1111111e2222222b33333339444444565555555766666650000000000000000
