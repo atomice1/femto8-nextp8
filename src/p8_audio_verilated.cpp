@@ -11,10 +11,13 @@
  *
  *   mclk      = 40 MHz
  *   clk_pcm   = 22.05 kHz  (one sample per edge)
- *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm, time-multiplexes 4 voices × 2 instr)
+ *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm)
+ *   pcm_8x_ce  = set on alternate clk_pcm_16x rising edges: the SFX core steps
+ *                on those (176.4 kHz, time-multiplexing 4 voices × 2 instr) and
+ *                uses the edges between them to compute the next base waveform
  *
- * Per PCM sample: 8 clk_pcm_16x sub-slots × MCLK_PER_8X mclk ticks each,
- * then one clk_pcm rising edge. DMA requests are serviced inline.
+ * Per PCM sample: 16 clk_pcm_16x cycles (8 core steps), each followed by an
+ * mclk tick, then one clk_pcm rising edge. DMA requests are serviced inline.
  *
  * Copyright (C) 2026 Chris January
  * GPL-3
@@ -128,11 +131,17 @@ static inline void tick_mclk(int level)
     s_model->eval();
 }
 
-/* Single clk_pcm_16x half-cycle. */
-static inline void tick_8x(int level)
+/* Single clk_pcm_16x half-cycle. pcm_8x_ce flips after each falling edge, so
+ * it is set on every other rising edge (it is set before the first one after
+ * reset; see model_reset). */
+static inline void tick_16x(int level)
 {
     s_model->clk_pcm_16x = level;
     s_model->eval();
+    if (!level) {
+        s_model->pcm_8x_ce = !s_model->pcm_8x_ce;
+        s_model->eval();
+    }
 }
 
 /* Single clk_pcm half-cycle. */
@@ -226,16 +235,16 @@ static void update_stat_cache(void)
  * Advance model by exactly one PCM sample.
  *
  * Schedule:
- *   for slot in 0..7:
- *     rise clk_pcm_16x
+ *   for slot in 0..15:
+ *     rise clk_pcm_16x                    (a core step on even slots)
  *     fall clk_pcm_16x
- *     rise mclk, service DMA, fall mclk   ← interleaved after each 16x slot
+ *     rise mclk, service DMA, fall mclk   ← interleaved after each 16x cycle
  *   rise clk_pcm  → pcm_out is latched
  *   fall clk_pcm
  *
  * One mclk tick AFTER each clk_pcm_16x slot allows the 2-stage CDC
  * synchronizer to capture the sfx_done (voice_done_pcm) pulse that fires
- * in the clk_pcm_16x domain.  Without this interleaving all 8 sub-slots
+ * in the clk_pcm_16x domain.  Without this interleaving all 16 cycles
  * complete before any mclk edge, so the pulse is always missed and the
  * music sequencer never advances past the first pattern.
  *
@@ -244,8 +253,8 @@ static void update_stat_cache(void)
 static int16_t advance_one_sample(void)
 {
     for (int slot = 0; slot < PCM_16X_PER_PCM; slot++) {
-        tick_8x(1);
-        tick_8x(0);
+        tick_16x(1);
+        tick_16x(0);
         tick_mclk(1);
         if (s_model->dma_req) {
             for (int i=0;i<200;++i) {
@@ -292,6 +301,7 @@ static void model_reset(void)
     s_model->mclk       = 0;
     s_model->clk_pcm    = 0;
     s_model->clk_pcm_16x = 0;
+    s_model->pcm_8x_ce   = 1;   /* the first clk_pcm_16x edge is a core step */
 
     s_model->address  = 0;
     s_model->din      = 0;
@@ -306,7 +316,9 @@ static void model_reset(void)
 
     /* Drive reset for several cycles on each domain */
     for (int i = 0; i < 12; i++) { tick_mclk(1); tick_mclk(0); }
-    for (int i = 0; i < 5;  i++) { tick_8x(1);   tick_8x(0);   }
+    /* At least 8 core steps (16 clk_pcm_16x cycles): the core clears its
+     * per-context state RAM one context per step during reset */
+    for (int i = 0; i < 20; i++) { tick_16x(1);   tick_16x(0);   }
     for (int i = 0; i < 3;  i++) { tick_pcm(1);  tick_pcm(0);  }
 
     s_model->resetn_sys    = 1;
