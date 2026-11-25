@@ -11,9 +11,9 @@
  *
  *   mclk      = 40 MHz
  *   clk_pcm   = 22.05 kHz  (one sample per edge)
- *   clk_pcm_8x = 176.4 kHz (8 × clk_pcm, time-multiplexes 4 voices × 2 instr)
+ *   clk_pcm_16x = 352.8 kHz (16 × clk_pcm, time-multiplexes 4 voices × 2 instr)
  *
- * Per PCM sample: 8 clk_pcm_8x sub-slots × MCLK_PER_8X mclk ticks each,
+ * Per PCM sample: 8 clk_pcm_16x sub-slots × MCLK_PER_8X mclk ticks each,
  * then one clk_pcm rising edge. DMA requests are serviced inline.
  *
  * Copyright (C) 2026 Chris January
@@ -40,7 +40,7 @@
 /*==============================================================
  * Clock ratios
  *==============================================================*/
-static const int PCM_8X_PER_PCM   = 8;
+static const int PCM_16X_PER_PCM   = 16;  /* clk_pcm_16x is 16× clk_pcm */
 
 /* PCM output width — must match p8audio.sv parameter PCM_WID */
 #define PCM_WID 12
@@ -128,10 +128,10 @@ static inline void tick_mclk(int level)
     s_model->eval();
 }
 
-/* Single clk_pcm_8x half-cycle. */
+/* Single clk_pcm_16x half-cycle. */
 static inline void tick_8x(int level)
 {
-    s_model->clk_pcm_8x = level;
+    s_model->clk_pcm_16x = level;
     s_model->eval();
 }
 
@@ -227,15 +227,15 @@ static void update_stat_cache(void)
  *
  * Schedule:
  *   for slot in 0..7:
- *     rise clk_pcm_8x
- *     fall clk_pcm_8x
- *     rise mclk, service DMA, fall mclk   ← interleaved after each 8x slot
+ *     rise clk_pcm_16x
+ *     fall clk_pcm_16x
+ *     rise mclk, service DMA, fall mclk   ← interleaved after each 16x slot
  *   rise clk_pcm  → pcm_out is latched
  *   fall clk_pcm
  *
- * One mclk tick AFTER each clk_pcm_8x slot allows the 2-stage CDC
+ * One mclk tick AFTER each clk_pcm_16x slot allows the 2-stage CDC
  * synchronizer to capture the sfx_done (voice_done_pcm) pulse that fires
- * in the clk_pcm_8x domain.  Without this interleaving all 8 sub-slots
+ * in the clk_pcm_16x domain.  Without this interleaving all 8 sub-slots
  * complete before any mclk edge, so the pulse is always missed and the
  * music sequencer never advances past the first pattern.
  *
@@ -243,7 +243,7 @@ static void update_stat_cache(void)
  *==============================================================*/
 static int16_t advance_one_sample(void)
 {
-    for (int slot = 0; slot < PCM_8X_PER_PCM; slot++) {
+    for (int slot = 0; slot < PCM_16X_PER_PCM; slot++) {
         tick_8x(1);
         tick_8x(0);
         tick_mclk(1);
@@ -291,7 +291,7 @@ static void model_reset(void)
 
     s_model->mclk       = 0;
     s_model->clk_pcm    = 0;
-    s_model->clk_pcm_8x = 0;
+    s_model->clk_pcm_16x = 0;
 
     s_model->address  = 0;
     s_model->din      = 0;
