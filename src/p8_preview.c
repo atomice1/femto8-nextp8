@@ -15,64 +15,6 @@
 #include "p8_parser.h"
 #include "strtcpy.h"
 
-typedef struct {
-    char path[PATH_MAX];
-    p8_preview_info_t info;
-} preview_cache_entry_t;
-
-static preview_cache_entry_t *preview_cache = NULL;
-static int preview_cache_size = 0;
-static int preview_cache_count = 0;
-
-static p8_preview_info_t *cache_lookup(const char *path)
-{
-    for (int i = 0; i < preview_cache_count; i++) {
-        if (strcmp(preview_cache[i].path, path) == 0)
-            return &preview_cache[i].info;
-    }
-    return NULL;
-}
-
-static p8_preview_info_t *cache_insert(const char *path)
-{
-    preview_cache_entry_t *entry;
-    if (preview_cache_count < preview_cache_size) {
-        entry = &preview_cache[preview_cache_count++];
-    } else {
-        // Evict oldest entry
-        memmove(&preview_cache[0], &preview_cache[1],
-                (preview_cache_size - 1) * sizeof(preview_cache[0]));
-        entry = &preview_cache[preview_cache_size - 1];
-    }
-    strtcpy(entry->path, path, sizeof(entry->path));
-    return &entry->info;
-}
-
-bool p8_preview_cache_init(int cache_size)
-{
-    preview_cache_size = cache_size;
-    preview_cache_count = 0;
-    preview_cache = malloc(sizeof(preview_cache_entry_t) * cache_size);
-    if (!preview_cache) {
-        preview_cache_size = 0;
-        return false;
-    }
-    return true;
-}
-
-void p8_preview_cache_clear(void)
-{
-    preview_cache_count = 0;
-}
-
-void p8_preview_cache_shutdown(void)
-{
-    free(preview_cache);
-    preview_cache = NULL;
-    preview_cache_size = 0;
-    preview_cache_count = 0;
-}
-
 static void extract_title_author(const char *lua_script,
                                  char *title, size_t title_size,
                                  char *author, size_t author_size)
@@ -199,13 +141,6 @@ static bool load_p8_png_preview(uint8_t *buffer, int size,
 
 bool p8_preview_load(const char *path, p8_preview_info_t *info_out)
 {
-    // Check cache first
-    p8_preview_info_t *cached = cache_lookup(path);
-    if (cached) {
-        *info_out = *cached;
-        return true;
-    }
-
     p8_show_io_icon(true);
 
     p8_preview_info_t info;
@@ -249,11 +184,8 @@ bool p8_preview_load(const char *path, p8_preview_info_t *info_out)
     else
         ok = load_p8_text_preview(m_file_buffer, total_read, &info);
 
-    if (ok) {
-        p8_preview_info_t *entry = cache_insert(path);
-        *entry = info;
+    if (ok)
         *info_out = info;
-    }
 
     p8_show_io_icon(false);
 

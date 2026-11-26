@@ -48,22 +48,13 @@ extern int wrap_text(const char *text, int max_lines, int max_chars_per_line, ch
 #define PREVIEW_LOAD_DELAY_MS 250
 #define PREVIEW_SHOW_DELAY_MS 500
 #define PREVIEW_CHARS_PER_LINE (PREVIEW_DIALOG_CONTENT_WIDTH / GLYPH_WIDTH)
+#define PREVIEW_DIALOG_WIDTH 96
 
 #define CALLOUT_WIDTH 84
 #define CALLOUT_HEIGHT 38
 
 #define INITIAL_FILENAME_MEM_SIZE 8192
 #define INITIAL_CAPACITY 100
-
-static p8_preview_info_t preview_info;
-static int preview_item = -1;
-static bool preview_loaded = false;
-static p8_clock_t preview_highlight_time;
-static bool preview_showing = false;
-static p8_clock_t preview_last_button_time;
-/* wrap_text() lays lines out with a stride of max_chars_per_line + 1 */
-static char preview_title_lines[2][PREVIEW_CHARS_PER_LINE + 1];
-static char preview_author_lines[2][PREVIEW_CHARS_PER_LINE + 1];
 
 static bool callout_showing = false;
 static char *filename_mem = NULL;
@@ -84,6 +75,9 @@ static char last_browse_cart_dir[PATH_MAX];
 
 /* Screen memory saving/restoring */
 static uint8_t saved_main_screen[MEMORY_SCREEN_SIZE];
+
+static void browse_show();
+static void browse_hide();
 
 static void clear_dir_contents(void) {
     filename_mem_ptr = filename_mem;
@@ -229,10 +223,10 @@ static inline void screen_pixel(int x, int y, int col)
 
 static void draw_preview_label(const p8_dialog_t *dialog, void *user_data, int x, int y, int width, int height, bool selected)
 {
+    p8_preview_info_t *preview_info = (p8_preview_info_t *)user_data;
     (void)dialog;
-    (void)user_data;
     (void)selected;
-    if (!preview_info.has_label) {
+    if (!preview_info->has_label) {
         int draw_w = width < PREVIEW_LABEL_DISPLAY_SIZE ? width : PREVIEW_LABEL_DISPLAY_SIZE;
         int draw_h = height < PREVIEW_LABEL_DISPLAY_SIZE ? height : PREVIEW_LABEL_DISPLAY_SIZE;
         const char *msg = "no label";
@@ -251,7 +245,7 @@ static void draw_preview_label(const p8_dialog_t *dialog, void *user_data, int x
         for (int dx = 0; dx < draw_w; dx++) {
             int px = ox + dx;
             int py = y + dy;
-            int color = preview_info.label[(dy * P8_HEIGHT / PREVIEW_LABEL_DISPLAY_SIZE) * 128 + (dx * P8_WIDTH / PREVIEW_LABEL_DISPLAY_SIZE)];
+            int color = preview_info->label[(dy * P8_HEIGHT / PREVIEW_LABEL_DISPLAY_SIZE) * 128 + (dx * P8_WIDTH / PREVIEW_LABEL_DISPLAY_SIZE)];
             if (color >= 16) {
                 screen_pixel(px, py, color - 16);
                 overlay_pixel(px, py, 0);
@@ -262,16 +256,66 @@ static void draw_preview_label(const p8_dialog_t *dialog, void *user_data, int x
     }
 }
 
-static void preview_use_filename_as_title(const char *file_name)
+static void show_cart_info_dialog(void)
 {
-    size_t len = strlen(file_name);
-    const char *dot = strrchr(file_name, '.');
-    if (dot)
-        len = dot - file_name;
-    if (len >= sizeof(preview_info.title))
-        len = sizeof(preview_info.title) - 1;
-    memcpy(preview_info.title, file_name, len);
-    preview_info.title[len] = '\0';
+    p8_preview_info_t preview_info;
+
+    /* wrap_text() lays lines out with a stride of max_chars_per_line + 1 */
+    char preview_title_lines[2][PREVIEW_CHARS_PER_LINE + 1];
+    char preview_author_lines[2][PREVIEW_CHARS_PER_LINE + 1];
+
+    p8_dialog_control_t preview_controls[9] = {
+        DIALOG_CUSTOM_CONTROL(PREVIEW_LABEL_DISPLAY_SIZE, PREVIEW_LABEL_DISPLAY_SIZE, draw_preview_label, &preview_info),
+        DIALOG_SPACING(),
+        DIALOG_LABEL(""),
+        DIALOG_LABEL(""),
+        DIALOG_SPACING(),
+        DIALOG_LABEL(""),
+        DIALOG_LABEL(""),
+        DIALOG_SPACING(),
+        DIALOG_BUTTONBAR_OK_ONLY()
+    };
+    p8_dialog_t preview_dialog;
+
+    bool preview_loaded = false;
+    char full_path[PATH_MAX];
+    if (p8_make_full_path(full_path, sizeof(full_path), m_current_cart_dir, dir_contents[selected_index].file_name) == 0) {
+        preview_loaded = p8_preview_load(full_path, &preview_info);
+        if (preview_loaded && preview_info.title[0] == '\0') {
+            const char *file_name = dir_contents[selected_index].file_name;
+            size_t len = strlen(file_name);
+            const char *dot = strrchr(file_name, '.');
+            if (dot)
+                len = dot - file_name;
+            if (len >= sizeof(preview_info.title))
+                len = sizeof(preview_info.title) - 1;
+            memcpy(preview_info.title, file_name, len);
+            preview_info.title[len] = '\0';
+        }
+    }
+
+    int ncontrols = 2;
+    if (preview_loaded) {
+        int n_title = wrap_text(preview_info.title, 2, PREVIEW_CHARS_PER_LINE, &preview_title_lines[0][0]);
+        preview_controls[ncontrols++].label = preview_title_lines[0];
+        if (n_title == 2)
+            preview_controls[ncontrols++].label = preview_title_lines[1];
+        if (preview_info.author[0] != '\0') {
+            preview_controls[ncontrols++] = (p8_dialog_control_t) DIALOG_SPACING();
+            int n_author = wrap_text(preview_info.author, 2, PREVIEW_CHARS_PER_LINE, &preview_author_lines[0][0]);
+            preview_controls[ncontrols++].label = preview_author_lines[0];
+            if (n_author == 2)
+                preview_controls[ncontrols++].label = preview_author_lines[1];
+        }
+    } else {
+        preview_controls[ncontrols++].label = "invalid cart";
+    }
+    preview_controls[ncontrols++] = (p8_dialog_control_t) DIALOG_SPACING();
+    preview_controls[ncontrols++] = (p8_dialog_control_t) DIALOG_BUTTONBAR_OK_ONLY();
+    p8_dialog_init(&preview_dialog, NULL, preview_controls, ncontrols,
+                    PREVIEW_DIALOG_WIDTH);
+    p8_dialog_run(&preview_dialog);
+    p8_dialog_cleanup(&preview_dialog);
 }
 
 static void render_file_item(const p8_dialog_t *dialog, void *user_data, int index, bool selected, int x, int y, int width, int height, int fg_color, int bg_color)
@@ -363,20 +407,79 @@ static p8_dialog_result_t show_bbs_download_dialog(char *cart_id_buffer, size_t 
 }
 #endif
 
-static int show_menu(void)
+/* "Edit cart": switch to editor with selected file */
+static void edit_cart(void)
+{
+    struct dir_entry *dir_entry = &dir_contents[selected_index];
+    char full_path[PATH_MAX];
+    if (p8_make_full_path(full_path, sizeof(full_path), m_current_cart_dir, dir_entry->file_name) < 0) {
+        fputs("Path too long\n", stderr);
+        return;
+    }
+    /* Load cart for editing, then switch to editor */
+    p8_load(full_path, NULL, NULL, NULL);
+    p8_set_active_screen(P8_SCREEN_EDIT);
+}
+
+static void bbs_download(void)
+{
+    char cart_id_buffer[64] = {'\0'};
+    if (show_bbs_download_dialog(cart_id_buffer, sizeof(cart_id_buffer)) == DIALOG_RESULT_ACCEPTED) {
+        /* Show Downloading dialog */
+        p8_dialog_control_t download_controls[] = {
+            DIALOG_LABEL("downloading...")
+        };
+        p8_dialog_t download_dialog;
+        p8_dialog_init(&download_dialog, NULL, download_controls,
+                        sizeof(download_controls) / sizeof(download_controls[0]), 100);
+        p8_dialog_set_showing(&download_dialog, true);
+        p8_dialog_draw(&download_dialog);
+        p8_flip();
+
+        const char *cart_id = (cart_id_buffer[0] == '#') ? (cart_id_buffer + 1) : cart_id_buffer;
+        char cart_path[PATH_MAX];
+        int ret = p8_download_bbs_cart(cart_id, m_current_cart_dir, cart_path, sizeof(cart_path), true);
+
+        /* Hide Downloading dialog */
+        p8_dialog_set_showing(&download_dialog, false);
+        p8_dialog_cleanup(&download_dialog);
+
+        if (ret == 0) {
+            /* Hide browse screen before running cart */
+            browse_hide();
+            if (p8_load(cart_path, NULL, cart_id, NULL) == 0) {
+                if (p8_run() != 0)
+                    p8_show_lua_error_dialog();
+                p8_reset();
+                /* Show browse screen again after cart exits */
+                browse_show();
+            } else {
+                browse_show();
+                const char *error_lines[] = {
+                    "failed to load",
+                    "downloaded cart"
+                };
+                p8_show_error_dialog(error_lines, 2, P8_ERROR_ERROR);
+            }
+        }
+    }
+}
+
+static void show_options_menu(void)
 {
     p8_dialog_control_t controls[] = {
-        DIALOG_MENUITEM("edit cart", 1),
+        DIALOG_MENUITEM("cart info", 1),
+        DIALOG_MENUITEM("edit cart", 2),
 #ifdef ENABLE_BBS_DOWNLOAD
-        DIALOG_MENUITEM("bbs download", 2),
+        DIALOG_MENUITEM("bbs download", 3),
 #endif
 #ifdef NEXTP8
-        DIALOG_MENUITEM("wi-fi config", 3),
+        DIALOG_MENUITEM("wi-fi config", 4),
 #endif
-        DIALOG_MENUITEM("show version", 4),
-        DIALOG_MENUITEM("controls", 5),
-        DIALOG_MENUITEM("options", 6),
-        DIALOG_MENUITEM("back", 7)
+        DIALOG_MENUITEM("show version", 5),
+        DIALOG_MENUITEM("controls", 6),
+        DIALOG_MENUITEM("options", 7),
+        DIALOG_MENUITEM("back", 8)
     };
     bool valid_cart = false;
     if (selected_index >= 0 && selected_index < nitems) {
@@ -384,16 +487,46 @@ static int show_menu(void)
         valid_cart = !dir_entry->is_dir;
     }
     controls[0].enabled = valid_cart;
+    controls[1].enabled = valid_cart;
 
     p8_dialog_t dialog;
     p8_dialog_init(&dialog, NULL, controls, sizeof(controls) / sizeof(controls[0]), 0);
     p8_dialog_action_t result = p8_dialog_run(&dialog);
     p8_dialog_cleanup(&dialog);
 
-    if (result.type == DIALOG_RESULT_BUTTON)
-        return result.action_id;
-    else
-        return 0;
+    if (result.type != DIALOG_RESULT_BUTTON)
+        return;
+
+    switch (result.action_id) {
+        case 1:
+            show_cart_info_dialog();
+            break;
+        case 2: {
+            edit_cart();
+            break;
+        }
+#ifdef ENABLE_BBS_DOWNLOAD
+        case 3:
+            bbs_download();
+            break;
+#endif
+#ifdef NEXTP8
+        case 4:
+            wifi_show_config_dialog();
+            break;
+#endif
+        case 5:
+            p8_show_version_dialog();
+            break;
+        case 6:
+            p8_show_controls_dialog();
+            break;
+        case 7:
+            p8_show_options_dialog();
+            break;
+        default:
+            break;
+    }
 }
 
 // Create dialog with custom listbox renderer
@@ -405,21 +538,6 @@ static p8_dialog_control_t browse_controls[] = {
 
 static p8_dialog_t browse_dialog;
 
-static p8_dialog_control_t preview_controls[5] = {
-    DIALOG_CUSTOM_CONTROL(PREVIEW_LABEL_DISPLAY_SIZE, PREVIEW_LABEL_DISPLAY_SIZE, draw_preview_label, NULL),
-    DIALOG_LABEL(""),
-    DIALOG_LABEL(""),
-    DIALOG_LABEL(""),
-    DIALOG_LABEL(""),
-};
-static p8_dialog_t preview_dialog;
-
-#ifdef NEXTP8
-#define PREVIEW_CACHE_SIZE 1
-#else
-#define PREVIEW_CACHE_SIZE 64
-#endif
-
 static void browse_init(void)
 {
     assert(dir_contents == NULL);
@@ -427,17 +545,11 @@ static void browse_init(void)
     assert(nitems == 0);
     assert(browse_controls[0].label == NULL);
 
-    if (!p8_preview_cache_init(PREVIEW_CACHE_SIZE)) {
-        fputs("Failed to initialize preview cache\n", stderr);
-        abort();
-    }
-
     filename_mem = (char *)malloc(INITIAL_FILENAME_MEM_SIZE);
     dir_contents = (struct dir_entry *)malloc(sizeof(struct dir_entry) * INITIAL_CAPACITY);
     if (!filename_mem || !dir_contents) {
         free(filename_mem);
         free(dir_contents);
-        p8_preview_cache_shutdown();
         fputs("Out of memory\n", stderr);
         abort();
     }
@@ -475,11 +587,6 @@ static void browse_show(void)
 
     p8_dialog_set_showing(&browse_dialog, true);
 
-    preview_item = -1;
-    preview_loaded = false;
-    preview_showing = false;
-    preview_last_button_time = p8_clock();
-
     // Remap screen palette to alternate palette so we can display full
     // 32-colour labels.
     for (int i = 0; i < 16; i++)
@@ -488,11 +595,6 @@ static void browse_show(void)
 
 static void browse_hide(void)
 {
-    if (preview_showing) {
-        preview_showing = false;
-        p8_dialog_set_showing(&preview_dialog, false);
-    }
-
     p8_dialog_set_showing(&browse_dialog, false);
 
     /* Record current directory so browse_show can detect external changes (e.g. cd()) */
@@ -502,6 +604,38 @@ static void browse_hide(void)
     memcpy(m_memory + MIN(m_memory[MEMORY_SCREEN_PHYS] << 8, 0xe000), saved_main_screen, MEMORY_SCREEN_SIZE);
 
     reset_color();
+}
+
+
+static void item_selected()
+{
+    struct dir_entry *dir_entry = &dir_contents[selected_index];
+    char full_path[PATH_MAX];
+    if (p8_make_full_path(full_path, sizeof(full_path), m_current_cart_dir, dir_entry->file_name) < 0) {
+        fputs("Path too long\n", stderr);
+        return;
+    }
+    if (dir_entry->is_dir) {
+        if (strtcpy(m_current_cart_dir, full_path, sizeof(m_current_cart_dir)) < 0) {
+            fputs("Path too long\n", stderr);
+            return;
+        }
+        list_dir();
+        browse_controls[1].data.listbox.item_count = nitems;
+    } else {
+        /* Load and run cart */
+        browse_hide();
+        if (p8_load(full_path, NULL, NULL, NULL) == 0) {
+            if (p8_run() != 0)
+                p8_show_lua_error_dialog();
+        } else {
+            const char *error_lines[] = {
+                "failed to load cart"
+            };
+            p8_show_error_dialog(error_lines, 1, P8_ERROR_ERROR);
+        }
+        browse_show();
+    }
 }
 
 static void browse_update(void)
@@ -516,182 +650,16 @@ static void browse_update(void)
             callout_showing = false;
             p8_dialog_draw(&browse_dialog);
         }
-
-        if (preview_showing) {
-            preview_showing = false;
-            p8_dialog_set_showing(&preview_dialog, false);
-        }
-
-        preview_loaded = false;
-        preview_item = -1;
-    }
-
-    if (selected_index != preview_item) {
-        preview_item = selected_index;
-        preview_loaded = false;
-        preview_highlight_time = p8_clock();
-    }
-
-    // Try to load preview after item has been highlighted long enough
-    if (!preview_loaded &&
-        !any_button && !preview_showing &&
-        selected_index >= 0 && selected_index < nitems &&
-        !dir_contents[selected_index].is_dir) {
-        unsigned highlight_ms = p8_clock_ms(p8_clock_delta(preview_highlight_time, p8_clock()));
-        if (highlight_ms >= PREVIEW_LOAD_DELAY_MS) {
-            char full_path[PATH_MAX];
-            if (p8_make_full_path(full_path, sizeof(full_path), m_current_cart_dir, dir_contents[selected_index].file_name) == 0) {
-                preview_loaded = p8_preview_load(full_path, &preview_info);
-                if (preview_loaded && preview_info.title[0] == '\0')
-                    preview_use_filename_as_title(dir_contents[selected_index].file_name);
-            }
-        }
-    }
-
-    // Show preview popup if loaded and enough time has elapsed
-    if (preview_loaded && !preview_showing && !any_button &&
-        (preview_info.has_label || preview_info.title[0] != '\0')) {
-        unsigned elapsed_ms = p8_clock_ms(p8_clock_delta(preview_last_button_time, p8_clock()));
-        if (elapsed_ms >= PREVIEW_SHOW_DELAY_MS) {
-            int ncontrols = 1;
-            int n_title = wrap_text(preview_info.title, 2, PREVIEW_CHARS_PER_LINE, &preview_title_lines[0][0]);
-            preview_controls[ncontrols++].label = preview_title_lines[0];
-            if (n_title == 2)
-                preview_controls[ncontrols++].label = preview_title_lines[1];
-            if (preview_info.author[0] != '\0') {
-                int n_author = wrap_text(preview_info.author, 2, PREVIEW_CHARS_PER_LINE, &preview_author_lines[0][0]);
-                preview_controls[ncontrols++].label = preview_author_lines[0];
-                if (n_author == 2)
-                    preview_controls[ncontrols++].label = preview_author_lines[1];
-            }
-            p8_dialog_init(&preview_dialog, NULL, preview_controls, ncontrols,
-                           PREVIEW_DIALOG_CONTENT_WIDTH + PREVIEW_BORDER_SIZE);
-            preview_dialog.x = P8_WIDTH - preview_dialog.width;
-            preview_showing = true;
-            p8_dialog_set_showing(&preview_dialog, true);
-        }
     }
 
     // Button 2 (X) shows the menu on the browse screen
     // Note: In quick mode, button 2 normally cancels the dialog,
     // but we want to use it to show the menu instead
-    if ((result.type == DIALOG_RESULT_NONE || result.type == DIALOG_RESULT_CANCELLED) && action2_pressed) {
-        char cart_id_buffer[64] = {'\0'};
-        int action_id = show_menu();
-        switch (action_id) {
-            case 1: {
-                /* "Edit cart": switch to editor with selected file */
-                struct dir_entry *dir_entry = &dir_contents[selected_index];
-                char full_path[PATH_MAX];
-                if (p8_make_full_path(full_path, sizeof(full_path), m_current_cart_dir, dir_entry->file_name) < 0) {
-                    fputs("Path too long\n", stderr);
-                    break;
-                }
-                /* Load cart for editing, then switch to editor */
-                p8_load(full_path, NULL, NULL, NULL);
-                p8_set_active_screen(P8_SCREEN_EDIT);
-                break;
-            }
-#ifdef ENABLE_BBS_DOWNLOAD
-            case 2:
-                if (show_bbs_download_dialog(cart_id_buffer, sizeof(cart_id_buffer)) == DIALOG_RESULT_ACCEPTED) {
-                    /* Show Downloading dialog */
-                    p8_dialog_control_t download_controls[] = {
-                        DIALOG_LABEL("downloading...")
-                    };
-                    p8_dialog_t download_dialog;
-                    p8_dialog_init(&download_dialog, NULL, download_controls,
-                                  sizeof(download_controls) / sizeof(download_controls[0]), 100);
-                    p8_dialog_set_showing(&download_dialog, true);
-                    p8_dialog_draw(&download_dialog);
-                    p8_flip();
+    if ((result.type == DIALOG_RESULT_NONE || result.type == DIALOG_RESULT_CANCELLED) && action2_pressed)
+        show_options_menu();
 
-                    const char *cart_id = (cart_id_buffer[0] == '#') ? (cart_id_buffer + 1) : cart_id_buffer;
-                    char cart_path[PATH_MAX];
-                    int ret = p8_download_bbs_cart(cart_id, m_current_cart_dir, cart_path, sizeof(cart_path), true);
-
-                    /* Hide Downloading dialog */
-                    p8_dialog_set_showing(&download_dialog, false);
-                    p8_dialog_cleanup(&download_dialog);
-
-                    if (ret == 0) {
-                        /* Hide browse screen before running cart */
-                        browse_hide();
-                        if (p8_load(cart_path, NULL, cart_id, NULL) == 0) {
-                            if (p8_run() != 0)
-                                p8_show_lua_error_dialog();
-                            p8_reset();
-                            /* Show browse screen again after cart exits */
-                            browse_show();
-                        } else {
-                            browse_show();
-                            const char *error_lines[] = {
-                                "failed to load",
-                                "downloaded cart"
-                            };
-                            p8_show_error_dialog(error_lines, 2, P8_ERROR_ERROR);
-                        }
-                    }
-                }
-                break;
-#endif
-#ifdef NEXTP8
-            case 3:
-                wifi_show_config_dialog();
-                break;
-#endif
-            case 4:
-                p8_show_version_dialog();
-                break;
-            case 5:
-                p8_show_controls_dialog();
-                break;
-            case 6:
-                p8_show_options_dialog();
-                break;
-            default:
-                break;
-        }
-    }
-
-    if (result.type == DIALOG_RESULT_ACCEPTED && selected_index >= 0 && selected_index < nitems) {
-        struct dir_entry *dir_entry = &dir_contents[selected_index];
-        char full_path[PATH_MAX];
-        if (p8_make_full_path(full_path, sizeof(full_path), m_current_cart_dir, dir_entry->file_name) < 0) {
-            fputs("Path too long\n", stderr);
-            return;
-        }
-        if (dir_entry->is_dir) {
-            if (strtcpy(m_current_cart_dir, full_path, sizeof(m_current_cart_dir)) < 0) {
-                fputs("Path too long\n", stderr);
-                return;
-            }
-            list_dir();
-            browse_controls[1].data.listbox.item_count = nitems;
-
-            // Reset preview state when directory changes
-            preview_item = -1;
-            preview_loaded = false;
-            preview_showing = false;
-            p8_preview_cache_clear();
-        } else {
-            /* Load and run cart */
-            browse_hide();
-            if (p8_load(full_path, NULL, NULL, NULL) == 0) {
-                if (p8_run() != 0)
-                    p8_show_lua_error_dialog();
-            } else {
-                const char *error_lines[] = {
-                    "failed to load cart"
-                };
-                p8_show_error_dialog(error_lines, 1, P8_ERROR_ERROR);
-            }
-            browse_show();
-        }
-    }
-
-    if (any_button)
-        preview_last_button_time = p8_clock();
+    if (result.type == DIALOG_RESULT_ACCEPTED && selected_index >= 0 && selected_index < nitems)
+        item_selected();
 }
 
 static void draw_callout(void)
@@ -718,9 +686,6 @@ static void browse_draw(int x, int y, int w, int h)
 
     p8_dialog_draw(&browse_dialog);
 
-    if (preview_showing)
-        p8_dialog_draw(&preview_dialog);
-
     // Draw callout for X button discoverability
     if (callout_showing)
         draw_callout();
@@ -728,8 +693,6 @@ static void browse_draw(int x, int y, int w, int h)
 
 void browse_shutdown(void)
 {
-    p8_preview_cache_shutdown();
-
     p8_dialog_cleanup(&browse_dialog);
 
     clear_dir_contents();

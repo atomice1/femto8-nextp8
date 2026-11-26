@@ -136,9 +136,6 @@ static void update_cart_label(void)
     // Capture screen to label buffer
     capture_screen_to_label(m_cart_label);
 
-    // Invalidate preview cache for current cart
-    p8_preview_cache_clear();
-
     // Show confirmation and close menu
     p8_dialog_control_t controls[] = {
         DIALOG_LABEL("cart label updated"),
