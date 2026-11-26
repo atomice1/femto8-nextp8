@@ -82,14 +82,14 @@ int main(int argc, char *argv[])
     if (_EXTRACT_API(hw_version) != HW_API_VERSION)
         _fatal_error("Incompatible hardware version");
 
-    char sdcard_drive = '0';
+    char sdcard_drive = 'C';
     if (_loader_data->magic == LOADER_MAGIC && _loader_data->loaded_path[0])
         sdcard_drive = _loader_data->loaded_path[0];
-    strcpy(reloc_default_carts_path, "0:/machines/nextp8/carts");
-    strcpy(reloc_cartdata_path, "0:/machines/nextp8/cdata");
-    strcpy(reloc_cache_path, "0:/machines/nextp8/cache");
-    strcpy(reloc_fallback_carts_path, "0:/");
-    strcpy(reloc_options_ini_path, "0:/machines/nextp8/options.ini");
+    strcpy(reloc_default_carts_path, "C:/machines/nextp8/carts");
+    strcpy(reloc_cartdata_path, "C:/machines/nextp8/cdata");
+    strcpy(reloc_cache_path, "C:/machines/nextp8/cache");
+    strcpy(reloc_fallback_carts_path, "C:/");
+    strcpy(reloc_options_ini_path, "C:/machines/nextp8/options.ini");
     reloc_default_carts_path[0] = sdcard_drive;
     reloc_cartdata_path[0] = sdcard_drive;
     reloc_cache_path[0] = sdcard_drive;

@@ -141,7 +141,7 @@ static void list_dir() {
 #ifdef NEXTP8
     if (m_current_cart_dir[0] == '\0') {
         // Show drives
-        static const char *volume_names[2] = {"0:/", "1:/"};
+        static const char *volume_names[2] = {"C:/", "D:/"};
         for (int i=0;i<2;++i)
             append_dir_entry(volume_names[i], true);
         return;
