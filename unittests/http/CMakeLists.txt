@@ -17,4 +17,4 @@ target_include_directories(p8_http_test PRIVATE
     ${SDL2_INCLUDE_DIRS}
 )
 
-target_link_libraries(p8_http_test PRIVATE cmocka ${SDL2_LIBRARIES})
+target_link_libraries(p8_http_test PRIVATE cmocka ${SDL2_LIBRARIES} -lssl -lcrypto)

@@ -31,4 +31,18 @@ ifeq ($(USE_NEXTP8_AUDIO),1)
 endif
 
 # SDL_LIBS typically already includes -lpthread on Linux, but keeping -lpthread is harmless.
-LIBS += $(SDL_LIBS) -lpthread -lm -lssl -lcrypto
+LIBS += $(SDL_LIBS) -lpthread -lm
+
+ifdef USE_MBEDTLS
+  ifeq ($(MBEDTLS),)
+    $(error Set MBEDTLS to the path to the mbedTLS)
+  endif
+  DEFINES += -DUSE_MBEDTLS
+  INCFLAGS += \
+    -I$(MBEDTLS)/include \
+    -I$(MBEDTLS)/tf-psa-crypto/drivers/builtin/include \
+    -I$(MBEDTLS)/tf-psa-crypto/include
+  LIBS += -L$(MBEDTLS)/build-linux/library -lmbedtls -lmbedx509 -lmbedcrypto
+else
+  LIBS += -lssl -lcrypto
+endif

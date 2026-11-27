@@ -26,7 +26,6 @@
 
 /* Connection state */
 static bool connection_active = false;
-static bool is_ssl_connection = false;
 
 int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_address_len)
 {
@@ -90,7 +89,7 @@ int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_addre
     return 0;
 }
 
-int net_start_tcp(const char *remote_ip, unsigned remote_port)
+int net_tcp_connect(const char *remote_ip, unsigned remote_port)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
 
@@ -112,43 +111,10 @@ int net_start_tcp(const char *remote_ip, unsigned remote_port)
     }
 
     connection_active = true;
-    is_ssl_connection = false;
     return 0;
 }
 
-int net_start_ssl(const char *remote_ip, unsigned remote_port, const char *hostname)
-{
-    char cmd[AT_COMMAND_BUF_SIZE];
-
-    if (connection_active) {
-        errno = EISCONN;
-        return -1;
-    }
-
-    if (_esp_init() < 0) {
-        return -1;
-    }
-
-    /* Set SSL buffer size */
-    if (_esp_send_at_command("AT+CIPSSLSIZE=4096", "OK", AT_TIMEOUT_US) < 0) {
-        return -1;
-    }
-
-    /* AT+CIPSTART="SSL","<hostname>",<port> - use hostname for SNI */
-    const char *host = hostname ? hostname : remote_ip;
-    snprintf(cmd, sizeof(cmd), "AT+CIPSTART=\"SSL\",\"%s\",%u", host, remote_port);
-
-    if (_esp_send_at_command(cmd, "CONNECT", AT_TIMEOUT_US) < 0) {
-        errno = ECONNREFUSED;
-        return -1;
-    }
-
-    connection_active = true;
-    is_ssl_connection = true;
-    return 0;
-}
-
-int net_send(const void *data, unsigned length)
+int net_tcp_send(const void *data, unsigned length)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
     const unsigned char *ptr = (const unsigned char *)data;
@@ -188,7 +154,7 @@ int net_send(const void *data, unsigned length)
     return 0;
 }
 
-ssize_t net_recv(void *data, unsigned max_length)
+ssize_t net_tcp_recv(void *data, unsigned max_length)
 {
     static unsigned char overflow_buffer[8192];
     static size_t overflow_len = 0;
@@ -352,7 +318,7 @@ ssize_t net_recv(void *data, unsigned max_length)
     }
 }
 
-int net_close(void)
+int net_tcp_close(void)
 {
     if (!connection_active) {
         errno = ENOTCONN;
@@ -364,7 +330,6 @@ int net_close(void)
     _esp_wait_for_response("OK", AT_TIMEOUT_US);
 
     connection_active = false;
-    is_ssl_connection = false;
     return 0;
 }
 

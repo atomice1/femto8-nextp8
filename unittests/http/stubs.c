@@ -12,7 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Stub for net_lookup_domain (used by http_start_get) */
+/* Stub for net_lookup_domain (used by http_connect_tcp) */
 int net_lookup_domain(const char *domain, char *ip, size_t ip_len)
 {
     (void)domain;
@@ -21,8 +21,8 @@ int net_lookup_domain(const char *domain, char *ip, size_t ip_len)
     return 0;
 }
 
-/* Stub for net_start_tcp (used by http_start_get) */
-int net_start_tcp(const char *ip, unsigned port)
+/* Stub for net_connect_tcp (used by http_connect_tcp) */
+int net_connect_tcp(const char *ip, unsigned port)
 {
     (void)ip;
     (void)port;
@@ -30,8 +30,8 @@ int net_start_tcp(const char *ip, unsigned port)
     return 0;
 }
 
-/* Stub for net_start_ssl (used by http_start_get) */
-int net_start_ssl(const char *ip, unsigned port, const char *host)
+/* Stub for net_connect_ssl (used by http_connect_ssl) */
+int net_connect_ssl(const char *ip, unsigned port, const char *host)
 {
     (void)ip;
     (void)port;
@@ -40,7 +40,7 @@ int net_start_ssl(const char *ip, unsigned port, const char *host)
     return 0;
 }
 
-/* Stub for net_send (used by http_start_get) */
+/* Stub for net_send (used by http_send) */
 int net_send(const void *data, size_t len)
 {
     (void)data;

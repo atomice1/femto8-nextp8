@@ -8,7 +8,17 @@ ifeq ($(NEXTP8_BSP),)
 $(error Set NEXTP8_BSP to the path to the nextp8 BSP)
 endif
 
+ifeq ($(MBEDTLS),)
+$(error Set MBEDTLS to the path to the mbedTLS)
+endif
+
 BUILD_DIR ?= build-nextp8
+
+INCFLAGS += \
+  -I$(MBEDTLS)/include \
+  -I$(MBEDTLS)/tf-psa-crypto/drivers/builtin/include \
+  -I$(MBEDTLS)/tf-psa-crypto/include
+LIBS += -L$(MBEDTLS)/build-nextp8/library -lmbedtls -lmbedx509 -lmbedcrypto
 
 INCFLAGS += -isystem$(NEXTP8_BSP)/include
 LDFLAGS += -L$(NEXTP8_BSP)/lib -T$(NEXTP8_BSP)/nextp8-ram.ld -Wl,--enable-non-contiguous-regions  -Wl,-Map=build-nextp8/femto8.map

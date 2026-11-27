@@ -16,5 +16,4 @@ LIBS += $(SDL_LIBS) -lssl -lcrypto -Wl,-ObjC \
   -Wl,-framework,CoreVideo \
   -Wl,-framework,OpenGL \
   -Wl,-framework,AudioToolbox \
-  -Wl,-framework,AudioUnit \
-  -Wl,-framework,CoreAudio
+  -Wl,-framework,AudioUnit

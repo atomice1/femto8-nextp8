@@ -209,11 +209,11 @@ int http_start_get(const char *url)
 
     /* Connect */
     if (use_ssl) {
-        if (net_start_ssl(ip, port, host) < 0) {
+        if (net_connect_ssl(ip, port, host) < 0) {
             return -1;
         }
     } else {
-        if (net_start_tcp(ip, port) < 0) {
+        if (net_connect_tcp(ip, port) < 0) {
             return -1;
         }
     }
