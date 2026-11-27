@@ -20,8 +20,6 @@
 #include "scancodes.h"
 #include "strtcpy.h"
 
-extern void draw_file_name(const char *str, int x, int y, int col);
-
 static void editor_screen_show();
 static void editor_screen_hide();
 
@@ -77,7 +75,7 @@ static void draw_top(const p8_dialog_t *dialog, void *user_data, int x, int y, i
             title[sizeof(title) - 1] = '\0';
         }
     }
-    draw_file_name(title, x + 1, y, DIALOG_TEXT_INVERTED);
+    overlay_draw_real_case_text(title, x + 1, y, DIALOG_TEXT_INVERTED);
 
     /* Tab labels right-aligned.  Each label is 3 chars wide (12 px) with a
      * 2 px gap between tabs; rightmost tab has no trailing gap. */

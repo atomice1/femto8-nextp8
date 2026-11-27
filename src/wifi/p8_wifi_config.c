@@ -53,7 +53,7 @@ static void render_ap_item(const p8_dialog_t *dialog, void *user_data, int index
     /* Draw SSID */
     char display_text[64];
     snprintf(display_text, sizeof(display_text), "%s", ap->ssid);
-    overlay_draw_simple_text(display_text, x, y, fg_color);
+    overlay_draw_real_case_text(display_text, x, y, fg_color);  // Use real case for SSID
 
     /* Draw signal strength indicator (bars) */
     int bars = 0;
@@ -277,7 +277,14 @@ bool wifi_show_config_dialog(void)
     /* If network is encrypted, show password dialog */
     if (selected_ap->encrypt != WIFI_ENCRYPT_OPEN) {
         p8_dialog_control_t password_controls[] = {
-            DIALOG_LABEL(selected_ap->ssid),
+            {
+                .type = DIALOG_LABEL,
+                .label = selected_ap->ssid,
+                .selectable = false,
+                .enabled = true,
+                .inverted = false,
+                .real_case = true  // Use real case for SSID
+            },
             DIALOG_SPACING(),
             {
                 .type = DIALOG_INPUTBOX,
@@ -291,7 +298,8 @@ bool wifi_show_config_dialog(void)
                 },
                 .selectable = true,
                 .enabled = true,
-                .inverted = false
+                .inverted = false,
+                .real_case = true  // Use real case for password
             },
             DIALOG_SPACING(),
             DIALOG_BUTTONBAR()

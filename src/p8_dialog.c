@@ -258,8 +258,12 @@ static void draw_control(const p8_dialog_t *dialog, int control_idx, int x, int 
             // Fill background for inverted labels
             if (control->inverted)
                 overlay_draw_rectfill(x, y, x + width - 1, y + GLYPH_HEIGHT - 1, bg_color);
-            if (control->label)
-                overlay_draw_simple_text(control->label, x + 1, y, fg_color);
+            if (control->label) {
+                if (control->real_case)
+                    overlay_draw_real_case_text(control->label, x + 1, y, fg_color);
+                else
+                    overlay_draw_simple_text(control->label, x + 1, y, fg_color);
+            }
             break;
         }
 
@@ -267,14 +271,24 @@ static void draw_control(const p8_dialog_t *dialog, int control_idx, int x, int 
             int button_width = control->label ? overlay_get_text_width(control->label) + 2 : 20;
             if (focused)
                 overlay_draw_rectfill(x, y, x + button_width - 1, y + GLYPH_HEIGHT + 1, bg_color);
-            overlay_draw_simple_text(control->label, x + 1, y + 2, fg_color);
+            if (control->label) {
+                if (control->real_case)
+                    overlay_draw_real_case_text(control->label, x + 1, y + 2, fg_color);
+                else
+                    overlay_draw_simple_text(control->label, x + 1, y + 2, fg_color);
+            }
             break;
         }
 
         case DIALOG_MENUITEM: {
             if (focused)
                 overlay_draw_rectfill(x, y, x + width - 1, y + GLYPH_HEIGHT, bg_color);
-            overlay_draw_simple_text(control->label, x + 1, y + 1, fg_color);
+            if (control->label) {
+                if (control->real_case)
+                    overlay_draw_real_case_text(control->label, x + 1, y + 1, fg_color);
+                else
+                    overlay_draw_simple_text(control->label, x + 1, y + 1, fg_color);
+            }
             break;
         }
 
@@ -292,8 +306,12 @@ static void draw_control(const p8_dialog_t *dialog, int control_idx, int x, int 
                 overlay_draw_rectfill(box_x + 2, box_y + 2, box_x + 3, box_y + 3, fg_color);
 
             // Draw label
-            if (control->label)
-                overlay_draw_simple_text(control->label, box_x + 8, y + 2, fg_color);
+            if (control->label) {
+                if (control->real_case)
+                    overlay_draw_real_case_text(control->label, box_x + 8, y + 2, fg_color);
+                else
+                    overlay_draw_simple_text(control->label, box_x + 8, y + 2, fg_color);
+            }
             break;
         }
 
@@ -337,12 +355,15 @@ static void draw_control(const p8_dialog_t *dialog, int control_idx, int x, int 
                             fg = DIALOG_TEXT_NORMAL;
                             bg = DIALOG_BG_NORMAL;
                         }
-                        
+
                         if (bg != DIALOG_BG_NORMAL)
                             overlay_draw_rectfill(text_x, text_y, text_x + glyph_width - 1, text_y + GLYPH_HEIGHT - 1, bg);
                         if (col == len)
                             break;
-                        overlay_draw_char((uint8_t)str[col], text_x, text_y, fg);
+                        if (control->real_case)
+                            overlay_draw_real_case_char((uint8_t)str[col], text_x, text_y, fg);
+                        else
+                            overlay_draw_char((uint8_t)str[col], text_x, text_y, fg);
                     }
                     text_x += glyph_width;
                 }

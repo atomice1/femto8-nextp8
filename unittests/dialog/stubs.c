@@ -106,6 +106,16 @@ void overlay_draw_simple_text_len(const char *str, size_t len, int x, int y, int
     (void)str; (void)len; (void)x; (void)y; (void)col;
 }
 
+void overlay_draw_real_case_char(int n, int left, int top, int col)
+{
+    (void)n; (void)left; (void)top; (void)col;
+}
+
+void overlay_draw_real_case_text(const char *str, int x, int y, int col)
+{
+    (void)str; (void)x; (void)y; (void)col;
+}
+
 /* p8_lua.h - lua functions */
 void lua_load_api(void)
 {

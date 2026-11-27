@@ -270,6 +270,40 @@ static inline void overlay_draw_simple_text(const char *str, int x, int y, int c
     }
 }
 
+/**
+ * Draw a single character using real case rather than PICO-8's inverted case.
+ */
+static inline void overlay_draw_real_case_char(int n, int left, int top, int col)
+{
+    char display_char;
+    if (n >= 'a' && n <= 'z') {
+        display_char = n - ('a' - 'A');
+    } else if (n >= 'A' && n <= 'Z') {
+        display_char = n + ('a' - 'A');
+    } else if (n >= 0x20 && n <= 0x7F) {
+        display_char = n;
+    } else {
+        display_char = '?';
+    }
+
+    overlay_draw_char(display_char, left, top, col);
+}
+
+/**
+ * Draw text using real case rather than PICO-8's inverted case.
+ */
+static inline void overlay_draw_real_case_text(const char *str, int x, int y, int col)
+{
+    int cursor_x = x;
+    for (const char *c = str; *c != '\0'; c++) {
+        overlay_draw_real_case_char((uint8_t)*c, cursor_x, y, col);
+        if ((uint8_t)*c >= 0x80)
+            cursor_x += GLYPH_WIDTH * 2;
+        else
+            cursor_x += GLYPH_WIDTH;
+    }
+}
+
 static inline void overlay_clear(void)
 {
     memset(m_overlay_memory, OVERLAY_TRANSPARENT_COLOR, MEMORY_SCREEN_SIZE);

@@ -90,6 +90,7 @@ typedef struct {
     bool selectable;             // Whether control can receive focus
     bool enabled;                // Whether control is active
     bool inverted;               // Use inverted colors (for headers/footers)
+    bool real_case;              // Use real case rather than PICO-8 inverted case
 } p8_dialog_control_t;
 
 /* Dialog Structure */

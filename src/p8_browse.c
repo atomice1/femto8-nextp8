@@ -191,25 +191,6 @@ static void list_dir() {
     p8_show_io_icon(false);
 }
 
-void draw_file_name(const char *str, int x, int y, int col)
-{
-    int cursor_x = x;
-    for (const char *c = str; *c != '\0'; c++) {
-        char display_char;
-        if (*c >= 'a' && *c <= 'z') {
-             display_char = *c - ('a' - 'A');
-        } else if (*c >= 'A' && *c <= 'Z') {
-            display_char = *c + ('a' - 'A');
-        } else if (*c >= 0x20 && *c <= 0x7F) {
-            display_char = *c;
-        } else {
-            display_char = '?';
-        }
-        overlay_draw_char(display_char, cursor_x, y, col);
-        cursor_x += GLYPH_WIDTH;
-    }
-}
-
 static inline void screen_pixel(int x, int y, int col)
 {
     if (x < overlay_clip_x0 || y < overlay_clip_y0 || x >= overlay_clip_x1 || y >= overlay_clip_y1)
@@ -335,7 +316,7 @@ static void render_file_item(const p8_dialog_t *dialog, void *user_data, int ind
     overlay_clip_intersect(x, y, item_w, height);
 
     // Draw filename with case conversion
-    draw_file_name(dir_entry->file_name, x, y, fg_color);
+    overlay_draw_real_case_text(dir_entry->file_name, x, y, fg_color);
 
     overlay_clip_set(clip_x, clip_y, clip_w, clip_h);
 

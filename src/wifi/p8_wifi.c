@@ -60,10 +60,17 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
             return -1;
         }
 
-        /* Parse +CWLAP:<ecn>,"<ssid>",<rssi>,"<mac>",<ch> */
+        /* Parse +CWLAP response - supports both old and modern formats */
         if (strncmp(response, "+CWLAP:", 7) == 0) {
             wifi_ap_info_t *ap = &aps[ap_count];
             const char *p = response + 7;
+            int parentheses_format = 0;
+
+            /* Check if this is the modern format with parentheses */
+            if (*p == '(') {
+                parentheses_format = 1;
+                p++;  /* Skip opening parenthesis */
+            }
 
             /* Parse encryption type */
             int ecn = 0;
@@ -76,7 +83,7 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
             /* Skip comma */
             if (*p == ',') p++;
 
-            /* Parse SSID (quoted string) */
+            /* Parse SSID (quoted string in parentheses format, may or may not be quoted in old format) */
             if (*p == '"') {
                 p++;
                 int i = 0;
@@ -89,6 +96,13 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
                 }
                 ap->ssid[i] = '\0';
                 if (*p == '"') p++;
+            } else {
+                /* Old format: unquoted SSID */
+                int i = 0;
+                while (*p && *p != ',' && i < WIFI_MAX_SSID_LEN) {
+                    ap->ssid[i++] = *p++;
+                }
+                ap->ssid[i] = '\0';
             }
 
             /* Skip comma */
@@ -110,7 +124,7 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
             /* Skip comma */
             if (*p == ',') p++;
 
-            /* Parse BSSID (quoted string) */
+            /* Parse BSSID (quoted string in parentheses format) */
             if (*p == '"') {
                 p++;
                 int i = 0;
@@ -119,6 +133,13 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
                 }
                 ap->bssid[i] = '\0';
                 if (*p == '"') p++;
+            } else {
+                /* Old format: unquoted BSSID */
+                int i = 0;
+                while (*p && *p != ',' && i < WIFI_MAX_BSSID_LEN) {
+                    ap->bssid[i++] = *p++;
+                }
+                ap->bssid[i] = '\0';
             }
 
             /* Skip comma */
@@ -131,6 +152,17 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
                 p++;
             }
             ap->channel = ch;
+
+            /* Skip remaining fields if parentheses format (freq_offset, freq_cal, tx_power, reserved) */
+            if (parentheses_format) {
+                /* Skip 6 more comma-separated fields */
+                int skip_count = 0;
+                while (*p && *p != ')' && skip_count < 6) {
+                    if (*p == ',') skip_count++;
+                    p++;
+                }
+                if (*p == ')') p++;  /* Skip closing parenthesis */
+            }
 
             ap_count++;
         }
