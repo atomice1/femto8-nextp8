@@ -39,7 +39,9 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
     /* Read response lines */
     uint64_t start_time = MMIO_REG64(_UTIMER_1MHZ);
 
-    while (ap_count < max_aps) {
+    /* Read up to the final OK even once max_aps entries are stored, so
+       that the rest of the list is not left for the next command. */
+    while (1) {
         uint64_t elapsed = MMIO_REG64(_UTIMER_1MHZ) - start_time;
         if (elapsed >= AT_TIMEOUT_US) {
             errno = ETIMEDOUT;
@@ -61,7 +63,7 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count)
         }
 
         /* Parse +CWLAP response - supports both old and modern formats */
-        if (strncmp(response, "+CWLAP:", 7) == 0) {
+        if (strncmp(response, "+CWLAP:", 7) == 0 && ap_count < max_aps) {
             wifi_ap_info_t *ap = &aps[ap_count];
             const char *p = response + 7;
             int parentheses_format = 0;
