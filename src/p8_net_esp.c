@@ -27,6 +27,19 @@
 /* Connection state */
 static bool connection_active = false;
 
+/* Receive state, kept between net_tcp_recv calls */
+static unsigned char overflow_buffer[8192];
+static size_t overflow_len = 0;
+static size_t overflow_pos = 0;
+static bool pending_eof = false;  /* Connection closed, need to report EOF */
+
+static void reset_recv_state(void)
+{
+    overflow_len = 0;
+    overflow_pos = 0;
+    pending_eof = false;
+}
+
 int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_address_len)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
@@ -110,6 +123,7 @@ int net_tcp_connect(const char *remote_ip, unsigned remote_port)
         return -1;
     }
 
+    reset_recv_state();
     connection_active = true;
     return 0;
 }
@@ -156,11 +170,6 @@ int net_tcp_send(const void *data, unsigned length)
 
 ssize_t net_tcp_recv(void *data, unsigned max_length)
 {
-    static unsigned char overflow_buffer[8192];
-    static size_t overflow_len = 0;
-    static size_t overflow_pos = 0;
-    static bool pending_eof = false;  /* Connection closed, need to report EOF */
-
     unsigned char *ptr = (unsigned char *)data;
     size_t received = 0;
 
@@ -326,10 +335,15 @@ int net_tcp_close(void)
         return -1;
     }
 
-    /* AT+CIPCLOSE */
-    _esp_send_at_command("AT+CIPCLOSE", "CLOSED", AT_TIMEOUT_US);
-    _esp_wait_for_response("OK", AT_TIMEOUT_US);
+    /* AT+CIPCLOSE, unless the remote end has already closed the link
+     * (net_tcp_recv saw "CLOSED" but the caller stopped before reading
+     * the EOF). */
+    if (!pending_eof) {
+        if (_esp_send_at_command("AT+CIPCLOSE", "CLOSED", AT_TIMEOUT_US) == 0)
+            _esp_wait_for_response("OK", AT_TIMEOUT_US);
+    }
 
+    reset_recv_state();
     connection_active = false;
     return 0;
 }
