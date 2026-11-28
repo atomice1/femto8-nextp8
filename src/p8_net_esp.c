@@ -212,8 +212,9 @@ ssize_t net_tcp_recv(void *data, unsigned max_length)
     while (1) {
         uint64_t elapsed = MMIO_REG64(_UTIMER_1MHZ) - start_time;
         if (elapsed >= AT_TIMEOUT_US) {
-            /* No data available - this is not an error for recv */
-            return 0;
+            /* No more data available - this is not an error for recv.
+             * Return whatever has been received so far. */
+            return received;
         }
 
         unsigned char ch;
