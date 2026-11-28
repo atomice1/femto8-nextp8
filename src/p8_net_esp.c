@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include "p8_emu.h"
 #include "p8_net.h"
+#include "p8_net_trace.h"
 
 #ifdef NEXTP8
 
@@ -166,8 +167,10 @@ int net_tcp_send(const void *data, unsigned length)
             }
         }
 
-        /* Wait for SEND OK */
-        if (_esp_send_at_command("", "SEND OK", AT_TIMEOUT_US) < 0) {
+        /* Wait for SEND OK.  (Don't send anything else: an extra "\r\n"
+           here is taken as a new command and answered with "busy s...".) */
+        if (_esp_wait_for_response("SEND OK", AT_TIMEOUT_US) < 0) {
+            NET_TRACE("no SEND OK, errno %d", errno);
             return -1;
         }
 
