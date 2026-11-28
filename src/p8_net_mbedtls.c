@@ -192,17 +192,25 @@ int net_tls_send(const void *data, unsigned length)
         return -1;
     }
 
-    ret = mbedtls_ssl_write(&ssl_ctx, data, length);
-    if (ret > 0) {
-        /* mbedTLS handles flushing internally */
-        return 0;
-    } else if (ret == MBEDTLS_ERR_SSL_WANT_READ ||
-               ret == MBEDTLS_ERR_SSL_WANT_WRITE) {
-        return 0;  /* Would block, not an error */
-    } else {
-        print_ssl_error("mbedtls_ssl_write failed", ret);
-        return -1;
+    /* mbedtls_ssl_write may write less than requested (at most one
+       record per call), so loop until everything has been sent. */
+    const unsigned char *ptr = (const unsigned char *)data;
+    while (length > 0) {
+        ret = mbedtls_ssl_write(&ssl_ctx, ptr, length);
+        if (ret > 0) {
+            ptr += ret;
+            length -= (unsigned)ret;
+        } else if (ret == MBEDTLS_ERR_SSL_WANT_READ ||
+                   ret == MBEDTLS_ERR_SSL_WANT_WRITE ||
+                   ret == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) {
+            continue;  /* Would block: call again with the same data */
+        } else {
+            print_ssl_error("mbedtls_ssl_write failed", ret);
+            errno = EIO;
+            return -1;
+        }
     }
+    return 0;
 }
 
 ssize_t net_tls_recv(void *data, unsigned max_length)
