@@ -1550,7 +1550,6 @@ void p8_show_version_dialog(void)
     char bsp_version_string[50];
     char loader_version_string[50];
     char nextp8_version_string[50];
-    char femto8_version_string[50];
     unsigned ram_mb = _loader_data->memtop >> 20;
     strcpy(ram_string, "ram    0 mb");
     ram_string[7] = ram_mb + '0';
@@ -1558,11 +1557,9 @@ void p8_show_version_dialog(void)
     _format_version(hw_version_string, sizeof(hw_version_string), "hw    ", hw_version, hw_timestamp);
     _format_version(bsp_version_string, sizeof(bsp_version_string), "bsp   ", _bsp_version, _bsp_timestamp);
     _format_version(loader_version_string, sizeof(loader_version_string), "loader", loader_version, loader_timestamp);
-    sprintf(femto8_version_string, "femto8 %s", femto8_version);
 
     p8_dialog_control_t controls[] = {
         DIALOG_LABEL(nextp8_version_string),
-        DIALOG_LABEL(femto8_version_string),
         DIALOG_LABEL(hw_version_string),
         DIALOG_LABEL(bsp_version_string),
         DIALOG_LABEL(loader_version_string),
