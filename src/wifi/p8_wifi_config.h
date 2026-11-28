@@ -35,4 +35,13 @@ bool wifi_show_config_dialog(void);
  */
 bool wifi_wait_for_connected(void);
 
+/**
+ * Connect to the AP saved in the ESP's flash, once per run.
+ *
+ * The first call tries to join the saved AP (wifi_connect_configured_ap)
+ * and, if one is configured, waits for the connection with
+ * wifi_wait_for_connected.  Later calls do nothing.
+ */
+void wifi_connect_configured_ap_once(void);
+
 #endif /* P8_WIFI_CONFIG_H */

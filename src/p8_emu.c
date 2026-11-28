@@ -43,6 +43,7 @@
 #elif defined(NEXTP8)
 #include "nextp8.h"
 #include "p8_main.h"
+#include "wifi/p8_wifi_config.h"
 #endif
 
 #if defined(SDL)
@@ -1503,6 +1504,11 @@ void p8_show_error_dialog(const char **lines, int line_count, p8_error_severity_
 #ifdef ENABLE_BBS_DOWNLOAD
 int p8_download_bbs_cart(const char *cart_id, const char *download_dir, char *cached_filename, size_t cached_filename_size, bool force_download)
 {
+#ifdef NEXTP8
+    /* On first use, join the AP saved in the ESP's flash (if any) */
+    wifi_connect_configured_ap_once();
+#endif
+
     /* Download cart from BBS */
     p8_show_io_icon(true);
     printf("Downloading cart %s from BBS...\n", cart_id);

@@ -286,6 +286,67 @@ int wifi_connect(const char *ssid, const char *password, const char *bssid)
     }
 }
 
+/* Timeout for AT+CWJAP with no parameters: the ESP only replies once it
+   has joined the AP or given up (ESP-AT 2.x allows up to 15 seconds). */
+#define AT_CWJAP_SAVED_TIMEOUT_US 20000000  /* 20 seconds */
+
+/* Try to connect to the AP saved in the ESP's flash */
+int wifi_connect_configured_ap(void)
+{
+    char response[AT_RESPONSE_BUF_SIZE];
+    bool error_code = false;
+    bool query_reply = false;
+
+    if (_esp_init() < 0) {
+        return -1;
+    }
+
+    /* Already connected: the saved AP is in use */
+    if (wifi_get_status(NULL) == 0) {
+        return 1;
+    }
+
+    if (_esp_write_string("AT+CWJAP\r\n") < 0) {
+        return -1;
+    }
+
+    uint64_t start_time = MMIO_REG64(_UTIMER_1MHZ);
+
+    while (1) {
+        uint64_t elapsed = MMIO_REG64(_UTIMER_1MHZ) - start_time;
+        if (elapsed >= AT_CWJAP_SAVED_TIMEOUT_US) {
+            /* Still trying to join: there is a saved AP */
+            return 1;
+        }
+
+        if (_esp_read_line(response, sizeof(response), AT_CWJAP_SAVED_TIMEOUT_US - elapsed) < 0) {
+            continue;
+        }
+
+        /* Firmware that treats the bare command as a query ("No AP" means
+           not connected, and says nothing about a saved AP) */
+        if (strncmp(response, "No AP", 5) == 0) {
+            query_reply = true;
+            continue;
+        }
+
+        /* +CWJAP:<error code> - a saved AP exists but joining it failed */
+        if (strncmp(response, "+CWJAP:", 7) == 0 && isdigit((unsigned char)response[7])) {
+            error_code = true;
+            continue;
+        }
+
+        if (strcmp(response, "OK") == 0) {
+            return query_reply ? 0 : 1;
+        }
+
+        if (strcmp(response, "ERROR") == 0 || strcmp(response, "FAIL") == 0) {
+            /* Without an error code: unsupported command or no saved AP */
+            return error_code ? 1 : 0;
+        }
+    }
+}
+
 /* Disconnect from Wi-Fi */
 int wifi_disconnect(void)
 {

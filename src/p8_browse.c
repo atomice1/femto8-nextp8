@@ -329,6 +329,9 @@ static void render_file_item(const p8_dialog_t *dialog, void *user_data, int ind
 static p8_dialog_result_t show_bbs_download_dialog(char *cart_id_buffer, size_t cart_id_buffer_len)
 {
 #ifdef NEXTP8
+    /* On first use, join the AP saved in the ESP's flash (if any) */
+    wifi_connect_configured_ap_once();
+
     /* Check if Wi-Fi is connected, show config dialog if not */
     wifi_ap_info_t current_ap;
     if (wifi_get_status(&current_ap) < 0) {

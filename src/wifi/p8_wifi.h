@@ -59,6 +59,21 @@ int wifi_scan_aps(wifi_ap_info_t *aps, int max_aps, int *count);
 int wifi_connect(const char *ssid, const char *password, const char *bssid);
 
 /**
+ * Try to connect to the access point saved in the ESP's flash.
+ *
+ * If the ESP is already connected, nothing is sent.  Otherwise this sends
+ * AT+CWJAP with no parameters, which makes ESP-AT 2.x firmware rejoin the
+ * AP from its saved configuration.  Older (NonOS 1.x) firmware has no such
+ * command and replies ERROR; it joins its saved AP by itself at power-up.
+ *
+ * @return 1 if an AP is configured (connected, connecting, or the attempt
+ *         failed for an AP-specific reason), 0 if no AP is configured or
+ *         the firmware cannot reconnect on request, -1 on failure to talk
+ *         to the ESP (check errno)
+ */
+int wifi_connect_configured_ap(void);
+
+/**
  * Disconnect from current Wi-Fi access point.
  *
  * @return 0 on success, -1 on failure (check errno)

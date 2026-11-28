@@ -361,4 +361,23 @@ bool wifi_wait_for_connected(void)
     return wifi_wait_for_connected_internal(NULL, NULL);
 }
 
+/* Connect to the AP saved in the ESP's flash, once per run */
+void wifi_connect_configured_ap_once(void)
+{
+    static bool attempted = false;
+
+    if (attempted) {
+        return;
+    }
+    attempted = true;
+
+    p8_show_io_icon(true);
+    int configured = wifi_connect_configured_ap();
+    p8_show_io_icon(false);
+
+    if (configured > 0) {
+        wifi_wait_for_connected();
+    }
+}
+
 #endif /* NEXTP8 */
