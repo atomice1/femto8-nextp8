@@ -7,6 +7,7 @@
 #include "p8_emu.h"
 #include "p8_http.h"
 #include "p8_net.h"
+#include "p8_net_trace.h"
 #include <assert.h>
 #include <ctype.h>
 #include <errno.h>
@@ -204,18 +205,26 @@ int http_start_get(const char *url)
     /* Resolve hostname */
     fprintf(stderr, "Resolving domain '%s'...\n", host);
     if (net_lookup_domain(host, ip, sizeof(ip)) < 0) {
+        NET_TRACE("net_lookup_domain failed, errno %d", errno);
         return -1;
     }
+    NET_TRACE("resolved %s -> %s, port %u, ssl %d", host, ip, port, (int)use_ssl);
 
     /* Connect */
     if (use_ssl) {
+        NET_TRACE("net_connect_ssl");
         if (net_connect_ssl(ip, port, host) < 0) {
+            NET_TRACE("net_connect_ssl failed, errno %d", errno);
             return -1;
         }
+        NET_TRACE("net_connect_ssl OK");
     } else {
+        NET_TRACE("net_connect_tcp");
         if (net_connect_tcp(ip, port) < 0) {
+            NET_TRACE("net_connect_tcp failed, errno %d", errno);
             return -1;
         }
+        NET_TRACE("net_connect_tcp OK");
     }
 
     /* Send HTTP GET request */
@@ -235,9 +244,11 @@ int http_start_get(const char *url)
     }
 
     if (net_send(request, len) < 0) {
+        NET_TRACE("net_send failed, errno %d", errno);
         net_close();
         return -1;
     }
+    NET_TRACE("request sent (%d bytes)", len);
 
     return 0;
 }
@@ -256,6 +267,8 @@ ssize_t http_recv(void *data, unsigned max_length)
                 return -1;
             }
         } while (n == 0 || line[0] == '\0');
+
+        NET_TRACE("status line '%s'", line);
 
         /* Parse HTTP version and status code */
         if (sscanf(line, "HTTP/%*d.%*d %d", &http_status_code) != 1) {
@@ -278,8 +291,10 @@ ssize_t http_recv(void *data, unsigned max_length)
 
             if (n == 0 || line[0] == '\0') {
                 /* Empty line marks end of headers */
+                NET_TRACE("end of headers");
                 break;
             }
+            NET_TRACE("header '%s'", line);
 
             /* Check for Content-Length */
             if (strncasecmp(line, "Content-Length:", 15) == 0) {

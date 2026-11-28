@@ -16,6 +16,7 @@
 #include "p8_net.h"
 #include "p8_net_tcp.h"
 #include "p8_net_tls.h"
+#include "p8_net_trace.h"
 
 /* Connection state */
 static bool connection_active = false;
@@ -44,14 +45,19 @@ int net_connect_ssl(const char *remote_ip, unsigned remote_port, const char *hos
     }
 
     /* Initialize TLS layer if not already done */
+    NET_TRACE("net_tls_init");
     if (net_tls_init() < 0) {
+        NET_TRACE("net_tls_init failed, errno %d", errno);
         return -1;
     }
+    NET_TRACE("net_tls_init OK");
 
     /* Connect with TLS */
     if (net_tls_connect(remote_ip, remote_port, hostname) < 0) {
+        NET_TRACE("net_tls_connect failed, errno %d", errno);
         return -1;
     }
+    NET_TRACE("net_tls_connect OK");
 
     connection_active = true;
     is_ssl_connection = true;

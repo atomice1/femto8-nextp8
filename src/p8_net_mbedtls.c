@@ -16,6 +16,7 @@
 #include "p8_net_tcp.h"
 #include "p8_net_tls.h"
 #include "strtcpy.h"
+#include "p8_net_trace.h"
 
 #if defined(NEXTP8) || defined(USE_MBEDTLS)
 
@@ -48,12 +49,14 @@ static void print_ssl_error(const char *msg, int ret)
 {
     char error_buf[256];
     mbedtls_strerror(ret, error_buf, sizeof(error_buf));
+    NET_TRACE("%s: -0x%04x %s", msg, (unsigned)-ret, error_buf);
 }
 
 /* mbedTLS send callback - wraps TCP send */
 static int mbedtls_send_callback(void *ctx, const unsigned char *buf, size_t len)
 {
     int ret = net_tcp_send(buf, len);
+    NET_TRACE("send(%lu) -> %d", (unsigned long)len, ret);
     if (ret < 0) {
         if (ret == -EAGAIN || ret == -EWOULDBLOCK) {
             return MBEDTLS_ERR_SSL_WANT_WRITE;
@@ -67,6 +70,7 @@ static int mbedtls_send_callback(void *ctx, const unsigned char *buf, size_t len
 static int mbedtls_recv_callback(void *ctx, unsigned char *buf, size_t len)
 {
     int ret = net_tcp_recv(buf, len);
+    NET_TRACE("recv(%lu) -> %d", (unsigned long)len, ret);
     if (ret < 0) {
         if (ret == -EAGAIN || ret == -EWOULDBLOCK) {
             return MBEDTLS_ERR_SSL_WANT_READ;
@@ -98,7 +102,9 @@ int net_tls_init(void)
     }
 
     /* Initialize PSA crypto (required for PRNG in mbedTLS 4.x) */
+    NET_TRACE("psa_crypto_init");
     psa_status_t status = psa_crypto_init();
+    NET_TRACE("psa_crypto_init -> %ld", (long)status);
     if (status != PSA_SUCCESS) {
         return -1;
     }
@@ -150,7 +156,9 @@ int net_tls_connect(const char *remote_ip, unsigned remote_port, const char *hos
     }
 
     /* First establish TCP connection */
+    NET_TRACE("net_tcp_connect(%s, %u)", remote_ip, remote_port);
     if (net_tcp_connect(remote_ip, remote_port) < 0) {
+        NET_TRACE("net_tcp_connect failed, errno %d", errno);
         mbedtls_ssl_free(&ssl_ctx);
         return -1;
     }
@@ -168,6 +176,7 @@ int net_tls_connect(const char *remote_ip, unsigned remote_port, const char *hos
     mbedtls_ssl_set_bio(&ssl_ctx, NULL, mbedtls_send_callback, mbedtls_recv_callback, NULL);
 
     /* Perform SSL handshake */
+    NET_TRACE("handshake");
     while ((ret = mbedtls_ssl_handshake(&ssl_ctx)) != 0) {
         if (ret != MBEDTLS_ERR_SSL_WANT_READ && ret != MBEDTLS_ERR_SSL_WANT_WRITE) {
             print_ssl_error("mbedtls_ssl_handshake failed", ret);
@@ -178,6 +187,7 @@ int net_tls_connect(const char *remote_ip, unsigned remote_port, const char *hos
         }
     }
 
+    NET_TRACE("handshake OK");
     tls_active = true;
     tls_connected = true;
     return 0;

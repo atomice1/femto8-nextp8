@@ -7,6 +7,7 @@
 #include "p8_bbs.h"
 #include "p8_emu.h"
 #include "p8_http.h"
+#include "p8_net_trace.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,6 +49,7 @@ int bbs_start_get_cart(int cat, int play_src, const char *lid)
     }
 
     /* Start HTTP GET request */
+    NET_TRACE("url %s", url);
     return http_start_get(url);
 }
 

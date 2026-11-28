@@ -15,6 +15,7 @@
 #include "p8_bbs.h"
 #include "p8_cache.h"
 #include "p8_emu.h"
+#include "p8_net_trace.h"
 
 #ifdef ENABLE_BBS_DOWNLOAD
 
@@ -68,6 +69,8 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
 
     assert(sizeof(temp_filename) >= max_filename_length);
 
+    NET_TRACE("cart_id=%s dir=%s force=%d", cart_id ? cart_id : "(null)", download_dir, (int)force_download);
+
     if (!cart_id || strlen(cart_id) == 0) {
         printf("cache_download: invalid cart_id\n");
         errno = EINVAL;
@@ -87,8 +90,12 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
     }
 
     /* Ensure download directory exists */
-    if (ensure_dir(download_dir) < 0)
+    NET_TRACE("ensure_dir(%s)", download_dir);
+    if (ensure_dir(download_dir) < 0) {
+        NET_TRACE("ensure_dir failed, errno %d", errno);
         return -1;
+    }
+    NET_TRACE("ensure_dir OK");
 
     /* Build cache filename directly in output buffer */
     if (build_cache_filename(cart_id, download_dir, filename_out, max_filename_length) < 0) {
@@ -102,6 +109,7 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
     }
 
     /* Check if already cached */
+    NET_TRACE("filename %s", filename_out);
     if (!force_download && access(filename_out, R_OK) == 0) {
         printf("Using cached cart %s\n", filename_out);
         return 0;
@@ -109,12 +117,18 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
 
     /* Download from BBS */
     /* BBS cat=7 is for carts, play_src=2 is for direct cart download */
-    if (bbs_start_get_cart(7, 2, cart_id) < 0)
+    NET_TRACE("bbs_start_get_cart");
+    if (bbs_start_get_cart(7, 2, cart_id) < 0) {
+        NET_TRACE("bbs_start_get_cart failed, errno %d", errno);
         return -1;
+    }
+    NET_TRACE("bbs_start_get_cart OK");
 
     /* Create temporary file */
     snprintf(temp_filename, sizeof(temp_filename), "%s.tmp", filename_out);
+    NET_TRACE("fopen(%s)", temp_filename);
     fp = fopen(temp_filename, "wb");
+    NET_TRACE("fopen -> %p, errno %d", (void *)fp, errno);
     if (!fp) {
         fprintf(stderr, "Failed to open temporary file '%s' for writing: %s\n", temp_filename, strerror(errno));
         bbs_close();
@@ -125,6 +139,7 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
     total_bytes_read = 0;
     while ((bytes_read = bbs_recv(buffer, CACHE_BUFFER_SIZE)) > 0) {
         total_bytes_read += bytes_read;
+        NET_TRACE("bbs_recv -> %ld (total %lu)", (long)bytes_read, (unsigned long)total_bytes_read);
         if (fwrite(buffer, 1, bytes_read, fp) != bytes_read) {
             fclose(fp);
             unlink(temp_filename);
@@ -134,6 +149,7 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
         }
     }
 
+    NET_TRACE("bbs_recv finished: last %ld, total %lu, errno %d", (long)bytes_read, (unsigned long)total_bytes_read, errno);
     if (bytes_read < 0 || total_bytes_read == 0) {
         fclose(fp);
         unlink(temp_filename);
@@ -143,6 +159,7 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
 
     fclose(fp);
     bbs_close();
+    NET_TRACE("closed; renaming %s -> %s", temp_filename, filename_out);
 
     /* Rename temp file to final name */
     if (unlink(filename_out) < 0 && errno != ENOENT) {
