@@ -215,22 +215,30 @@ ssize_t net_tls_recv(void *data, unsigned max_length)
     }
 
 
-    ret = mbedtls_ssl_read(&ssl_ctx, data, max_length);
+    for (;;) {
+        ret = mbedtls_ssl_read(&ssl_ctx, data, max_length);
 
-    if (ret > 0) {
-        return ret;
-    } else if (ret == MBEDTLS_ERR_SSL_WANT_READ) {
-        return 0;  /* No data available */
-    } else if (ret == MBEDTLS_ERR_SSL_CONN_EOF) {
-        tls_connected = false;
-        return 0;  /* EOF */
-    } else if (ret == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) {
-        /* TLS 1.3: Server sent new session ticket, try reading again */
-        return 0;
-    } else {
-        print_ssl_error("mbedtls_ssl_read failed", ret);
-        tls_connected = false;
-        return -1;
+        if (ret > 0) {
+            return ret;
+        } else if (ret == MBEDTLS_ERR_SSL_WANT_READ ||
+                   ret == MBEDTLS_ERR_SSL_WANT_WRITE ||
+                   ret == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET) {
+            /* No application data yet (e.g. a TLS 1.3 session ticket
+               arrived after the handshake): returning 0 would look like
+               EOF to the caller, so read again. */
+            continue;
+        } else if (ret == 0 ||
+                   ret == MBEDTLS_ERR_SSL_CONN_EOF ||
+                   ret == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY) {
+            /* Transport EOF (mbedtls_ssl_read returns 0) or close_notify */
+            tls_connected = false;
+            return 0;
+        } else {
+            print_ssl_error("mbedtls_ssl_read failed", ret);
+            tls_connected = false;
+            errno = EIO;
+            return -1;
+        }
     }
 }
 
