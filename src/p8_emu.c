@@ -1543,7 +1543,6 @@ void p8_show_version_dialog(void)
     uint32_t loader_timestamp = _loader_data->loader_timestamp;
     extern uint32_t nextp8_version;
     extern uint32_t nextp8_timestamp;
-    extern const char *femto8_version;
 
     char ram_string[12];
     char hw_version_string[50];
