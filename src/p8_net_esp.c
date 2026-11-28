@@ -128,6 +128,9 @@ int net_tcp_connect(const char *remote_ip, unsigned remote_port)
     return 0;
 }
 
+/* Maximum payload of a single AT+CIPSEND */
+#define CIPSEND_MAX_LEN 2048
+
 int net_tcp_send(const void *data, unsigned length)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
@@ -138,31 +141,38 @@ int net_tcp_send(const void *data, unsigned length)
         return -1;
     }
 
-    /* AT+CIPSEND=<length> */
-    snprintf(cmd, sizeof(cmd), "AT+CIPSEND=%u", length);
+    while (length > 0) {
+        unsigned chunk = length < CIPSEND_MAX_LEN ? length : CIPSEND_MAX_LEN;
 
-    if (_esp_write_string(cmd) < 0) {
-        return -1;
-    }
-    if (_esp_write_string("\r\n") < 0) {
-        return -1;
-    }
+        /* AT+CIPSEND=<length> */
+        snprintf(cmd, sizeof(cmd), "AT+CIPSEND=%u", chunk);
 
-    /* Wait for ">" prompt */
-    if (_esp_wait_for_prompt(">", AT_TIMEOUT_US) < 0) {
-        return -1;
-    }
-
-    /* Send data */
-    for (unsigned i = 0; i < length; i++) {
-        if (_esp_write_byte(ptr[i]) < 0) {
+        if (_esp_write_string(cmd) < 0) {
             return -1;
         }
-    }
+        if (_esp_write_string("\r\n") < 0) {
+            return -1;
+        }
 
-    /* Wait for SEND OK */
-    if (_esp_send_at_command("", "SEND OK", AT_TIMEOUT_US) < 0) {
-        return -1;
+        /* Wait for ">" prompt */
+        if (_esp_wait_for_prompt(">", AT_TIMEOUT_US) < 0) {
+            return -1;
+        }
+
+        /* Send data */
+        for (unsigned i = 0; i < chunk; i++) {
+            if (_esp_write_byte(ptr[i]) < 0) {
+                return -1;
+            }
+        }
+
+        /* Wait for SEND OK */
+        if (_esp_send_at_command("", "SEND OK", AT_TIMEOUT_US) < 0) {
+            return -1;
+        }
+
+        ptr += chunk;
+        length -= chunk;
     }
 
     return 0;
