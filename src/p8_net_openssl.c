@@ -43,10 +43,6 @@ static void net_ssl_init(void)
 {
     static bool initialized = false;
     if (!initialized) {
-#ifdef _WIN32
-        WSADATA wsa_data;
-        WSAStartup(MAKEWORD(2, 2), &wsa_data);
-#endif
         SSL_library_init();
         SSL_load_error_strings();
         OpenSSL_add_all_algorithms();

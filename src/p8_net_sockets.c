@@ -29,10 +29,25 @@ typedef int socklen_t;
 /* Connection state */
 static int sockfd = -1;
 
+/* Initialize the socket library (called before any socket call) */
+static void net_sockets_init(void)
+{
+#ifdef _WIN32
+    static bool initialized = false;
+    if (!initialized) {
+        WSADATA wsa_data;
+        if (WSAStartup(MAKEWORD(2, 2), &wsa_data) == 0)
+            initialized = true;
+    }
+#endif
+}
+
 int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_address_len)
 {
     struct addrinfo hints, *res;
     int status;
+
+    net_sockets_init();
 
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
@@ -84,6 +99,8 @@ int net_tcp_connect(const char *remote_ip, unsigned remote_port)
         errno = EISCONN;
         return -1;
     }
+
+    net_sockets_init();
 
     sockfd = socket(AF_INET, SOCK_STREAM, 0);
     if (sockfd < 0) {
