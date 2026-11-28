@@ -21,7 +21,7 @@ INCFLAGS += \
 LIBS += -L$(MBEDTLS)/build-nextp8/library -lmbedtls -lmbedx509 -lmbedcrypto
 
 INCFLAGS += -isystem$(NEXTP8_BSP)/include
-LDFLAGS += -L$(NEXTP8_BSP)/lib -T$(NEXTP8_BSP)/nextp8-ram.ld -Wl,--enable-non-contiguous-regions  -Wl,-Map=build-nextp8/femto8.map
+LDFLAGS += -L$(NEXTP8_BSP)/lib -T$(NEXTP8_BSP)/nextp8-ram.ld -Wl,--enable-non-contiguous-regions  -Wl,-Map=$(BUILD_DIR)/femto8.map
 LIBS += -lm
 DEFINES += -DNEXTP8
 CFLAGS += -Wno-char-subscripts
