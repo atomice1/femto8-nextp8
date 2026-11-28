@@ -1502,7 +1502,8 @@ void p8_show_error_dialog(const char **lines, int line_count, p8_error_severity_
 }
 
 #ifdef ENABLE_BBS_DOWNLOAD
-int p8_download_bbs_cart(const char *cart_id, const char *download_dir, char *cached_filename, size_t cached_filename_size, bool force_download)
+int p8_download_bbs_cart(const char *cart_id, const char *download_dir, char *cached_filename, size_t cached_filename_size, bool force_download,
+                         cache_progress_fn progress, void *progress_data)
 {
 #ifdef NEXTP8
     /* On first use, join the AP saved in the ESP's flash (if any) */
@@ -1513,7 +1514,8 @@ int p8_download_bbs_cart(const char *cart_id, const char *download_dir, char *ca
     p8_show_io_icon(true);
     printf("Downloading cart %s from BBS...\n", cart_id);
     cached_filename[0] = '\0';
-    int ret = cache_download_to_dir(cart_id, download_dir, cached_filename, cached_filename_size, force_download);
+    int ret = cache_download_to_dir(cart_id, download_dir, cached_filename, cached_filename_size, force_download,
+                                    progress, progress_data);
     p8_show_io_icon(false);
     if (ret < 0) {
         fprintf(stderr, "Failed to download cart %s from BBS, error %d\n", cart_id, errno);

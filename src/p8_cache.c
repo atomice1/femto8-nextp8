@@ -54,66 +54,21 @@ static int build_cache_filename(const char *cart_id, const char *dir, char *buff
     return 0;
 }
 
-int cache_download(const char *cart_id, char *filename_out, unsigned max_filename_length)
+int cache_download(const char *cart_id, char *filename_out, unsigned max_filename_length,
+                   cache_progress_fn progress, void *user_data)
 {
-    return cache_download_to_dir(cart_id, CACHE_PATH, filename_out, max_filename_length, false);
+    return cache_download_to_dir(cart_id, CACHE_PATH, filename_out, max_filename_length, false,
+                                 progress, user_data);
 }
 
-int cache_download_to_dir(const char *cart_id, const char *download_dir, char *filename_out, unsigned max_filename_length, bool force_download)
+/* Download cart_id from the BBS into filename_out (via a .tmp file) */
+static int download_cart(const char *cart_id, const char *filename_out)
 {
     char temp_filename[PATH_MAX+1];
     FILE *fp = NULL;
     unsigned char buffer[CACHE_BUFFER_SIZE];
     ssize_t bytes_read;
     size_t total_bytes_read;
-
-    assert(sizeof(temp_filename) >= max_filename_length);
-
-    NET_TRACE("cart_id=%s dir=%s force=%d", cart_id ? cart_id : "(null)", download_dir, (int)force_download);
-
-    if (!cart_id || strlen(cart_id) == 0) {
-        printf("cache_download: invalid cart_id\n");
-        errno = EINVAL;
-        return -1;
-    }
-
-    /* Validate cart_id format - only alphanumeric, underscore, and hyphen allowed */
-    for (const char *p = cart_id; *p; p++) {
-        if (!(*p >= '0' && *p <= '9') &&
-            !(*p >= 'A' && *p <= 'Z') &&
-            !(*p >= 'a' && *p <= 'z') &&
-            !(*p == '_') && !(*p == '-')) {
-            printf("cache_download: invalid cart_id format\n");
-            errno = EINVAL;
-            return -1;
-        }
-    }
-
-    /* Ensure download directory exists */
-    NET_TRACE("ensure_dir(%s)", download_dir);
-    if (ensure_dir(download_dir) < 0) {
-        NET_TRACE("ensure_dir failed, errno %d", errno);
-        return -1;
-    }
-    NET_TRACE("ensure_dir OK");
-
-    /* Build cache filename directly in output buffer */
-    if (build_cache_filename(cart_id, download_dir, filename_out, max_filename_length) < 0) {
-        return -1;
-    }
-
-    /* Ensure filename_out has room for .tmp suffix (4 bytes) */
-    if (strlen(filename_out) + 4 > PATH_MAX) {
-        errno = ENAMETOOLONG;
-        return -1;
-    }
-
-    /* Check if already cached */
-    NET_TRACE("filename %s", filename_out);
-    if (!force_download && access(filename_out, R_OK) == 0) {
-        printf("Using cached cart %s\n", filename_out);
-        return 0;
-    }
 
     /* Download from BBS */
     /* BBS cat=7 is for carts, play_src=2 is for direct cart download */
@@ -176,6 +131,67 @@ int cache_download_to_dir(const char *cart_id, const char *download_dir, char *f
     printf("Downloaded cart to %s\n", filename_out);
 
     return 0;
+}
+
+
+int cache_download_to_dir(const char *cart_id, const char *download_dir, char *filename_out, unsigned max_filename_length, bool force_download,
+                          cache_progress_fn progress, void *user_data)
+{
+    int ret;
+
+    assert(PATH_MAX + 1 >= max_filename_length);
+
+    NET_TRACE("cart_id=%s dir=%s force=%d", cart_id ? cart_id : "(null)", download_dir, (int)force_download);
+
+    if (!cart_id || strlen(cart_id) == 0) {
+        printf("cache_download: invalid cart_id\n");
+        errno = EINVAL;
+        return -1;
+    }
+
+    /* Validate cart_id format - only alphanumeric, underscore, and hyphen allowed */
+    for (const char *p = cart_id; *p; p++) {
+        if (!(*p >= '0' && *p <= '9') &&
+            !(*p >= 'A' && *p <= 'Z') &&
+            !(*p >= 'a' && *p <= 'z') &&
+            !(*p == '_') && !(*p == '-')) {
+            printf("cache_download: invalid cart_id format\n");
+            errno = EINVAL;
+            return -1;
+        }
+    }
+
+    /* Ensure download directory exists */
+    NET_TRACE("ensure_dir(%s)", download_dir);
+    if (ensure_dir(download_dir) < 0) {
+        NET_TRACE("ensure_dir failed, errno %d", errno);
+        return -1;
+    }
+    NET_TRACE("ensure_dir OK");
+
+    /* Build cache filename directly in output buffer */
+    if (build_cache_filename(cart_id, download_dir, filename_out, max_filename_length) < 0) {
+        return -1;
+    }
+
+    /* Ensure filename_out has room for .tmp suffix (4 bytes) */
+    if (strlen(filename_out) + 4 > PATH_MAX) {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+
+    /* Check if already cached */
+    NET_TRACE("filename %s", filename_out);
+    if (!force_download && access(filename_out, R_OK) == 0) {
+        printf("Using cached cart %s\n", filename_out);
+        return 0;
+    }
+
+    /* Report bytes received from the network as they arrive */
+    bbs_set_progress_callback(progress, user_data);
+    ret = download_cart(cart_id, filename_out);
+    bbs_set_progress_callback(NULL, NULL);
+    return ret;
 }
 
 #endif

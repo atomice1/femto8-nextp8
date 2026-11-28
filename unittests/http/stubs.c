@@ -64,3 +64,10 @@ int net_close(void)
     /* Return success for testing */
     return 0;
 }
+
+/* Stub for net_set_progress_callback (used by http_set_progress_callback) */
+void net_set_progress_callback(void (*fn)(size_t bytes, void *user_data), void *user_data)
+{
+    (void)fn;
+    (void)user_data;
+}

@@ -35,6 +35,12 @@ ssize_t http_recv(void *data, unsigned max_length);
 int http_get_status_code(void);
 
 /**
+ * Set (or with NULL, clear) a callback reporting bytes received from the
+ * network since its previous call.  See net_set_progress_callback.
+ */
+void http_set_progress_callback(void (*fn)(size_t bytes, void *user_data), void *user_data);
+
+/**
  * Close HTTP connection.
  *
  * @return 0 on success, -1 on failure (check errno)

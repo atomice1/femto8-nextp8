@@ -405,15 +405,48 @@ static void edit_cart(void)
     p8_set_active_screen(P8_SCREEN_EDIT);
 }
 
+/* Download progress shown in the "downloading..." dialog */
+typedef struct {
+    p8_dialog_t *dialog;
+    size_t total_bytes;     /* running total of bytes received */
+    long drawn_kb;          /* kilobytes last drawn, -1 = none */
+    char text[40];          /* "downloading... 12 KB" */
+} download_progress_t;
+
+/* Called with the bytes received since the previous call */
+static void download_progress(size_t bytes, void *user_data)
+{
+    download_progress_t *progress = (download_progress_t *)user_data;
+
+    progress->total_bytes += bytes;
+    long kb = (long)(progress->total_bytes / 1024);
+
+    /* Redraw only when the text changes: drawing and flipping takes time
+       away from the download. */
+    if (kb == progress->drawn_kb)
+        return;
+    progress->drawn_kb = kb;
+
+    snprintf(progress->text, sizeof(progress->text), "downloading... %ld KB", kb);
+
+    p8_dialog_draw(progress->dialog);
+    p8_flip();
+}
+
 static void bbs_download(void)
 {
     char cart_id_buffer[64] = {'\0'};
     if (show_bbs_download_dialog(cart_id_buffer, sizeof(cart_id_buffer)) == DIALOG_RESULT_ACCEPTED) {
         /* Show Downloading dialog */
-        p8_dialog_control_t download_controls[] = {
-            DIALOG_LABEL("downloading...")
-        };
         p8_dialog_t download_dialog;
+        download_progress_t progress = {
+            .dialog = &download_dialog,
+            .drawn_kb = 0,
+            .text = "downloading... 0 KB",
+        };
+        p8_dialog_control_t download_controls[] = {
+            DIALOG_LABEL(progress.text)
+        };
         p8_dialog_init(&download_dialog, NULL, download_controls,
                         sizeof(download_controls) / sizeof(download_controls[0]), 100);
         p8_dialog_set_showing(&download_dialog, true);
@@ -422,7 +455,8 @@ static void bbs_download(void)
 
         const char *cart_id = (cart_id_buffer[0] == '#') ? (cart_id_buffer + 1) : cart_id_buffer;
         char cart_path[PATH_MAX];
-        int ret = p8_download_bbs_cart(cart_id, m_current_cart_dir, cart_path, sizeof(cart_path), true);
+        int ret = p8_download_bbs_cart(cart_id, m_current_cart_dir, cart_path, sizeof(cart_path), true,
+                                       download_progress, &progress);
 
         /* Hide Downloading dialog */
         p8_dialog_set_showing(&download_dialog, false);

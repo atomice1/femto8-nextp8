@@ -35,4 +35,10 @@ ssize_t bbs_recv(void *data, unsigned max_length);
  */
 int bbs_close(void);
 
+/**
+ * Set (or with NULL, clear) a callback reporting bytes received from the
+ * network since its previous call.  See net_set_progress_callback.
+ */
+void bbs_set_progress_callback(void (*fn)(size_t bytes, void *user_data), void *user_data);
+
 #endif /* P8_BBS_H */

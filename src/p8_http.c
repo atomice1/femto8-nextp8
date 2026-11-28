@@ -440,6 +440,11 @@ int http_get_status_code(void)
     return http_status_code;
 }
 
+void http_set_progress_callback(void (*fn)(size_t bytes, void *user_data), void *user_data)
+{
+    net_set_progress_callback(fn, user_data);
+}
+
 int http_close(void)
 {
     return net_close();

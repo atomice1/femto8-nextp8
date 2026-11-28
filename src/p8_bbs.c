@@ -58,6 +58,11 @@ ssize_t bbs_recv(void *data, unsigned max_length)
     return http_recv(data, max_length);
 }
 
+void bbs_set_progress_callback(void (*fn)(size_t bytes, void *user_data), void *user_data)
+{
+    http_set_progress_callback(fn, user_data);
+}
+
 int bbs_close(void)
 {
     return http_close();

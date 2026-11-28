@@ -28,31 +28,82 @@
 /* Connection state */
 static bool connection_active = false;
 
-/* Receive state, kept between net_tcp_recv calls */
-static unsigned char overflow_buffer[8192];
-static size_t overflow_len = 0;
-static size_t overflow_pos = 0;
-static bool pending_eof = false;  /* Connection closed, need to report EOF */
-
 /*
- * Raw receive buffer in front of the +IPD parser.
+ * Receive path.
  *
- * The FPGA's ESP UART has only a 1024-byte RX FIFO.  During a TLS
- * handshake mbedTLS reads the first record and then spends seconds on
- * key exchange arithmetic without calling recv, while the rest of the
- * server's flight (several KB) arrives from the ESP.  Without this
- * buffer, the FIFO overflows, bytes are lost and the +IPD framing goes
- * out of sync.  After each net_tcp_recv, esp_drain() moves everything
- * the ESP sends into this buffer until the line has been quiet for
- * DRAIN_GAP_US; the parser reads from it before reading the UART.
+ * The FPGA's ESP UART has only a 1024-byte RX FIFO and the ESP has no flow
+ * control.  During a TLS handshake mbedTLS reads the first record and then
+ * spends seconds on key exchange arithmetic without calling recv, while the
+ * rest of the server's flight (several KB) arrives from the ESP.  To keep
+ * the FIFO from overflowing, after each net_tcp_recv esp_drain() moves
+ * everything the ESP sends into rx_ring until the line has been quiet for
+ * DRAIN_GAP_US.
+ *
+ * rx_ring holds the raw byte stream from the ESP ("+IPD,<len>:<data>",
+ * "CLOSED", etc.).  The +IPD parser reads from it before reading the UART,
+ * and its state is kept between calls: when the caller's buffer fills in
+ * the middle of a message, the rest of the payload simply stays in the
+ * ring (or the UART) for the next call.
  */
-#define RX_RING_SIZE 16384
+#define RX_RING_SIZE 32768
 #define DRAIN_GAP_US 50000  /* 50 ms */
 
 static unsigned char rx_ring[RX_RING_SIZE];
 static size_t rx_head = 0;   /* next byte to read */
 static size_t rx_count = 0;  /* bytes in the buffer */
 static size_t rx_high_water = 0;
+
+/* +IPD parser state */
+typedef enum {
+    LOOKING_FOR_PLUS, LOOKING_FOR_I, LOOKING_FOR_P, LOOKING_FOR_D, LOOKING_FOR_COMMA,
+    READING_LENGTH, READING_DATA
+} ipd_state_t;
+
+static ipd_state_t ipd_state = LOOKING_FOR_PLUS;
+static unsigned ipd_data_len = 0;   /* payload length of the current message */
+static unsigned ipd_data_read = 0;  /* payload bytes of it consumed so far */
+static int closed_pos = 0;          /* progress matching "CLOSED" */
+static bool expect_separator = false;
+static bool pending_eof = false;    /* Connection closed, need to report EOF */
+
+/*
+ * Progress reporting.  The BSP counts every byte received from the ESP in
+ * _esp_rx_bytes, including AT command replies read inside the BSP (DNS,
+ * CONNECT, SEND OK, ...), so progress covers the whole download.
+ */
+#define PROGRESS_INTERVAL 2048
+
+static net_progress_fn progress_fn = NULL;
+static void *progress_user_data = NULL;
+static uint32_t progress_reported;  /* _esp_rx_bytes at the last report */
+
+void net_set_progress_callback(net_progress_fn fn, void *user_data)
+{
+    progress_fn = fn;
+    progress_user_data = user_data;
+    progress_reported = _esp_rx_bytes;
+}
+
+/* Report bytes received since the last report: once PROGRESS_INTERVAL
+   have accumulated, or (force) whenever any have. */
+static void progress_report(bool force)
+{
+    uint32_t bytes = _esp_rx_bytes - progress_reported;
+
+    if (!progress_fn || bytes == 0 || (!force && bytes < PROGRESS_INTERVAL))
+        return;
+    progress_reported += bytes;
+    progress_fn(bytes, progress_user_data);
+}
+
+/* Read one byte from the ESP UART, reporting progress as it goes. */
+static int esp_uart_read(unsigned char *ch, unsigned timeout_us)
+{
+    if (_esp_read_byte(ch, timeout_us) < 0)
+        return -1;
+    progress_report(false);
+    return 0;
+}
 
 static void ring_push(unsigned char ch)
 {
@@ -71,7 +122,7 @@ static int esp_get_byte(unsigned char *ch, unsigned timeout_us)
         rx_count--;
         return 0;
     }
-    return _esp_read_byte(ch, timeout_us);
+    return esp_uart_read(ch, timeout_us);
 }
 
 /* Move bytes from the UART into the buffer until the ESP goes quiet. */
@@ -81,7 +132,7 @@ static void esp_drain(void)
     unsigned char ch;
 
     while (rx_count < RX_RING_SIZE) {
-        if (_esp_read_byte(&ch, DRAIN_GAP_US) < 0)
+        if (esp_uart_read(&ch, DRAIN_GAP_US) < 0)
             break;
         ring_push(ch);
         drained++;
@@ -96,14 +147,17 @@ static void esp_drain(void)
 
 static void reset_recv_state(void)
 {
-    overflow_len = 0;
-    overflow_pos = 0;
-    pending_eof = false;
     rx_head = 0;
     rx_count = 0;
+    ipd_state = LOOKING_FOR_PLUS;
+    ipd_data_len = 0;
+    ipd_data_read = 0;
+    closed_pos = 0;
+    expect_separator = false;
+    pending_eof = false;
 }
 
-int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_address_len)
+static int net_lookup_domain_inner(const char *domain_name, char *ip_address, size_t ip_address_len)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
     char response[AT_RESPONSE_BUF_SIZE];
@@ -165,7 +219,7 @@ int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_addre
     return 0;
 }
 
-int net_tcp_connect(const char *remote_ip, unsigned remote_port)
+static int net_tcp_connect_inner(const char *remote_ip, unsigned remote_port)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
 
@@ -191,10 +245,31 @@ int net_tcp_connect(const char *remote_ip, unsigned remote_port)
     return 0;
 }
 
+/* The AT exchanges below are read inside the BSP; report the bytes they
+   received as soon as each one completes, so progress moves while
+   connecting. */
+int net_lookup_domain(const char *domain_name, char *ip_address, size_t ip_address_len)
+{
+    int ret = net_lookup_domain_inner(domain_name, ip_address, ip_address_len);
+    int saved_errno = errno;
+    progress_report(true);
+    errno = saved_errno;
+    return ret;
+}
+
+int net_tcp_connect(const char *remote_ip, unsigned remote_port)
+{
+    int ret = net_tcp_connect_inner(remote_ip, remote_port);
+    int saved_errno = errno;
+    progress_report(true);
+    errno = saved_errno;
+    return ret;
+}
+
 /* Maximum payload of a single AT+CIPSEND */
 #define CIPSEND_MAX_LEN 2048
 
-int net_tcp_send(const void *data, unsigned length)
+static int net_tcp_send_inner(const void *data, unsigned length)
 {
     char cmd[AT_COMMAND_BUF_SIZE];
     const unsigned char *ptr = (const unsigned char *)data;
@@ -243,6 +318,15 @@ int net_tcp_send(const void *data, unsigned length)
     return 0;
 }
 
+int net_tcp_send(const void *data, unsigned length)
+{
+    int ret = net_tcp_send_inner(data, length);
+    int saved_errno = errno;
+    progress_report(true);
+    errno = saved_errno;
+    return ret;
+}
+
 static ssize_t net_tcp_recv_inner(void *data, unsigned max_length)
 {
     unsigned char *ptr = (unsigned char *)data;
@@ -253,59 +337,48 @@ static ssize_t net_tcp_recv_inner(void *data, unsigned max_length)
         return -1;
     }
 
-    /* First, copy any buffered overflow data from previous call */
-    if (overflow_pos < overflow_len) {
-        size_t available = overflow_len - overflow_pos;
-        size_t to_copy = (available < max_length) ? available : max_length;
-        memcpy(ptr, overflow_buffer + overflow_pos, to_copy);
-        overflow_pos += to_copy;
-        received = to_copy;
-
-        /* Reset buffer if fully consumed */
-        if (overflow_pos >= overflow_len) {
-            overflow_pos = 0;
-            overflow_len = 0;
-        }
-
-        /* If we've filled the caller's buffer, return now */
-        if (received >= max_length) {
-            return received;
-        } else {
-            assert(overflow_len == 0);
-        }
-        /* Otherwise continue reading to fill the rest of the buffer */
-    }
-
-    /* If we have a pending EOF and no buffered data, return 0 now */
+    /* The remote end closed the link after the last data was returned */
     if (pending_eof) {
-        if (received == 0) {
-            connection_active = false;
-            pending_eof = false;
-        }
-        return received;
+        connection_active = false;
+        pending_eof = false;
+        return 0;
     }
 
-    /* State machine to find +IPD,<length>: pattern */
+    if (max_length == 0)
+        return 0;
+
     uint64_t start_time = MMIO_REG64(_UTIMER_1MHZ);
-    enum { LOOKING_FOR_PLUS, LOOKING_FOR_I, LOOKING_FOR_P, LOOKING_FOR_D, LOOKING_FOR_COMMA,
-           READING_LENGTH, READING_DATA } state = LOOKING_FOR_PLUS;
-    unsigned data_len = 0;
-    unsigned data_read = 0;  /* Bytes read from current +IPD message */
-    int closed_pos = 0;
-    bool expect_separator = false;
 
     while (1) {
+        /* Return once we have data and nothing more is buffered between
+           messages; the caller will call again for more. */
+        if (received > 0 && ipd_state != READING_DATA && rx_count == 0)
+            return received;
+
         uint64_t elapsed = MMIO_REG64(_UTIMER_1MHZ) - start_time;
         if (elapsed >= AT_TIMEOUT_US) {
             /* No more data available - this is not an error for recv.
              * Return whatever has been received so far. */
             NET_TRACE("timeout: state %d, data_len %u, data_read %u, received %lu",
-                      (int)state, data_len, data_read, (unsigned long)received);
+                      (int)ipd_state, ipd_data_len, ipd_data_read, (unsigned long)received);
             return received;
         }
 
         unsigned char ch;
         if (esp_get_byte(&ch, AT_TIMEOUT_US - elapsed) < 0) {
+            continue;
+        }
+
+        if (ipd_state == READING_DATA) {
+            ptr[received++] = ch;
+            if (++ipd_data_read >= ipd_data_len) {
+                /* Message complete */
+                ipd_state = LOOKING_FOR_PLUS;
+                expect_separator = true;
+                start_time = MMIO_REG64(_UTIMER_1MHZ);  /* Reset timeout for next message */
+            }
+            if (received >= max_length)
+                return received;  /* the rest of the message waits for the next call */
             continue;
         }
 
@@ -322,17 +395,16 @@ static ssize_t net_tcp_recv_inner(void *data, unsigned max_length)
 
         /* Check for CLOSED pattern in parallel (only between +IPD messages:
          * the payload itself may legitimately contain "CLOSED") */
-        if (state != READING_DATA && closed_pos < 6) {
-            const char *closed = "CLOSED";
-            if (ch == closed[closed_pos]) {
-                closed_pos++;
-                if (closed_pos == 6) {
+        {
+            static const char closed[] = "CLOSED";
+            if (ch == (unsigned char)closed[closed_pos]) {
+                if (++closed_pos == 6) {
                     NET_TRACE("CLOSED, received %lu", (unsigned long)received);
+                    closed_pos = 0;
                     if (received > 0)
                         pending_eof = true;
                     else
                         connection_active = false;
-                    assert(overflow_pos == 0);
                     return received;
                 }
             } else {
@@ -341,81 +413,54 @@ static ssize_t net_tcp_recv_inner(void *data, unsigned max_length)
         }
 
         /* State machine for +IPD,<len>: */
-        switch (state) {
+        switch (ipd_state) {
             case LOOKING_FOR_PLUS:
-                if (ch == '+') state = LOOKING_FOR_I;
+                if (ch == '+') ipd_state = LOOKING_FOR_I;
                 break;
             case LOOKING_FOR_I:
-                if (ch == 'I') state = LOOKING_FOR_P;
-                else if (ch == '+') state = LOOKING_FOR_I;
-                else state = LOOKING_FOR_PLUS;
+                if (ch == 'I') ipd_state = LOOKING_FOR_P;
+                else if (ch == '+') ipd_state = LOOKING_FOR_I;
+                else ipd_state = LOOKING_FOR_PLUS;
                 break;
             case LOOKING_FOR_P:
-                if (ch == 'P') state = LOOKING_FOR_D;
-                else if (ch == '+') state = LOOKING_FOR_I;
-                else state = LOOKING_FOR_PLUS;
+                if (ch == 'P') ipd_state = LOOKING_FOR_D;
+                else if (ch == '+') ipd_state = LOOKING_FOR_I;
+                else ipd_state = LOOKING_FOR_PLUS;
                 break;
             case LOOKING_FOR_D:
-                if (ch == 'D') state = LOOKING_FOR_COMMA;
-                else if (ch == '+') state = LOOKING_FOR_I;
-                else state = LOOKING_FOR_PLUS;
+                if (ch == 'D') ipd_state = LOOKING_FOR_COMMA;
+                else if (ch == '+') ipd_state = LOOKING_FOR_I;
+                else ipd_state = LOOKING_FOR_PLUS;
                 break;
             case LOOKING_FOR_COMMA:
                 if (ch == ',') {
-                    state = READING_LENGTH;
-                    data_len = 0;
+                    ipd_state = READING_LENGTH;
+                    ipd_data_len = 0;
                 } else if (ch == '+') {
-                    state = LOOKING_FOR_I;
+                    ipd_state = LOOKING_FOR_I;
                 } else {
-                    state = LOOKING_FOR_PLUS;
+                    ipd_state = LOOKING_FOR_PLUS;
                 }
                 break;
             case READING_LENGTH:
                 if (ch >= '0' && ch <= '9') {
-                    data_len = data_len * 10 + (ch - '0');
+                    ipd_data_len = ipd_data_len * 10 + (ch - '0');
                 } else if (ch == ':') {
-                    if (data_len == 0) {
+                    if (ipd_data_len == 0) {
+                        ipd_state = LOOKING_FOR_PLUS;
                         errno = EIO;
                         return -1;
                     }
-                    state = READING_DATA;
-                    NET_TRACE("+IPD,%u", data_len);
-                    data_read = 0;  /* Reset for new message */
+                    NET_TRACE("+IPD,%u", ipd_data_len);
+                    ipd_state = READING_DATA;
+                    ipd_data_read = 0;
                     closed_pos = 0;
                 } else {
-                    state = LOOKING_FOR_PLUS;
+                    ipd_state = LOOKING_FOR_PLUS;
                 }
                 break;
             case READING_DATA:
-                if (received < max_length) {
-                    ptr[received++] = ch;
-                    data_read++;
-                } else if (overflow_len < sizeof(overflow_buffer)) {
-                    /* Caller's buffer is full, save to overflow buffer */
-                    overflow_buffer[overflow_len++] = ch;
-                    data_read++;
-                } else {
-                    /* Both buffers full - this is an error */
-                    errno = ENOBUFS;
-                    return -1;
-                }
-
-                if (data_read >= data_len) {
-                    expect_separator = true;
-                    /* Check if we have read enough data */
-                    if (received >= max_length) {
-                        /* Buffer is full, return what we have (overflow will be returned next call) */
-                        assert(overflow_pos == 0);
-                        return received;
-                    }
-
-                    /* Reset state variables after completing a message */
-                    state = LOOKING_FOR_PLUS;
-                    data_len = 0;
-                    data_read = 0;
-                    start_time = MMIO_REG64(_UTIMER_1MHZ);  /* Reset timeout for next message */
-                }
-                break;
+                break;  /* handled above */
         }
     }
 }
@@ -427,8 +472,9 @@ ssize_t net_tcp_recv(void *data, unsigned max_length)
 
     NET_TRACE("recv(%u) -> %ld", max_length, (long)ret);
 
-    /* Keep the ESP's RX FIFO from overflowing while the caller is busy */
-    if (connection_active || pending_eof)
+    /* Keep the ESP's RX FIFO from overflowing while the caller is busy.
+       Nothing more can arrive once the link has closed. */
+    if (connection_active && !pending_eof)
         esp_drain();
 
     errno = saved_errno;
@@ -438,6 +484,8 @@ ssize_t net_tcp_recv(void *data, unsigned max_length)
 int net_tcp_close(void)
 {
     if (!connection_active) {
+        /* Report any bytes not yet passed to the progress callback */
+        progress_report(true);
         errno = ENOTCONN;
         return -1;
     }
@@ -452,6 +500,10 @@ int net_tcp_close(void)
 
     reset_recv_state();
     connection_active = false;
+
+    /* Report any bytes not yet passed to the progress callback, including
+       the reply to AT+CIPCLOSE */
+    progress_report(true);
     return 0;
 }
 

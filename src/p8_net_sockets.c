@@ -8,6 +8,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include "p8_emu.h"
+#include "p8_net.h"
 #include "p8_net_tcp.h"
 
 #if defined(ENABLE_BBS_DOWNLOAD) && !defined(NEXTP8)
@@ -28,6 +29,27 @@ typedef int socklen_t;
 
 /* Connection state */
 static int sockfd = -1;
+
+/* Progress reporting: bytes received since the last callback */
+#define PROGRESS_INTERVAL 2048
+
+static net_progress_fn progress_fn = NULL;
+static void *progress_user_data = NULL;
+static size_t progress_bytes = 0;
+
+void net_set_progress_callback(net_progress_fn fn, void *user_data)
+{
+    progress_fn = fn;
+    progress_user_data = user_data;
+    progress_bytes = 0;
+}
+
+static void progress_flush(void)
+{
+    if (progress_fn && progress_bytes > 0)
+        progress_fn(progress_bytes, progress_user_data);
+    progress_bytes = 0;
+}
 
 /* Initialize the socket library (called before any socket call) */
 static void net_sockets_init(void)
@@ -166,11 +188,20 @@ ssize_t net_tcp_recv(void *data, unsigned max_length)
         return -1;
     }
 
+    if (progress_fn) {
+        progress_bytes += (size_t)n;
+        if (progress_bytes >= PROGRESS_INTERVAL)
+            progress_flush();
+    }
+
     return n;
 }
 
 int net_tcp_close(void)
 {
+    /* Report any bytes not yet passed to the progress callback */
+    progress_flush();
+
     if (sockfd < 0) {
         errno = ENOTCONN;
         return -1;

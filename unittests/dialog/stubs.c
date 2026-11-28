@@ -155,8 +155,11 @@ void audio_close(void)
 
 /* cache.h - cache functions */
 int cache_download_to_dir(const char *cart_id, const char *download_dir,
-                          char *cached_filename, size_t cached_filename_size, bool force_download)
+                          char *cached_filename, unsigned cached_filename_size, bool force_download,
+                          cache_progress_fn progress, void *user_data)
 {
+    (void)progress;
+    (void)user_data;
     (void)cart_id;
     (void)download_dir;
     (void)cached_filename;

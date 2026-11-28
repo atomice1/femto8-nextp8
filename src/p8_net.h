@@ -66,6 +66,20 @@ int net_send(const void *data, unsigned length);
 ssize_t net_recv(void *data, unsigned max_length);
 
 /**
+ * Progress callback: called with the number of bytes received from the
+ * network since the previous call (roughly every 2 KB, and once more with
+ * the remainder when the connection is closed).  The count is of raw
+ * transport bytes, including TLS and protocol overhead.
+ */
+typedef void (*net_progress_fn)(size_t bytes, void *user_data);
+
+/**
+ * Set (or with NULL, clear) the progress callback for received data.
+ * Implemented by the TCP layer (p8_net_esp.c or p8_net_sockets.c).
+ */
+void net_set_progress_callback(net_progress_fn fn, void *user_data);
+
+/**
  * Close the current connection (TCP or TLS).
  *
  * @return 0 on success, -1 on failure (check errno)
